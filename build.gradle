@@ -39,7 +39,7 @@ dependencies {
 
 test {
     useJUnitPlatform()
-    testLogging { events "passed", "failed", "skipped" }
+    testLogging { events "passed", "failed", "skipped"; exceptionFormat = "full" }
 }
 
 processResources {
