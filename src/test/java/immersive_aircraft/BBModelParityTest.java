@@ -65,7 +65,9 @@ public class BBModelParityTest {
                     continue;
                 }
                 rawFaces++;
-                rawUvPairs += f.getAsJsonArray("uv").size();
+                // Blockbench mesh format maps vertex UUID -> [u, v]; cube format uses a flat array.
+                JsonElement rawUv = f.get("uv");
+                rawUvPairs += rawUv.isJsonObject() ? rawUv.getAsJsonObject().size() : rawUv.getAsJsonArray().size();
             }
         }
         assertEquals(97, rawFaces);
