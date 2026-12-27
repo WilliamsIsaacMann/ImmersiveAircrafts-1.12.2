@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [" S ", "SBS", " S "],
+  "key": {
+    "S": { "item": "immersive_aircraft:amethyst_shard" },
+    "B": { "item": "immersive_aircraft:amethyst_block" }
+  },
+  "result": { "item": "immersive_aircraft:budding_amethyst" }
+}

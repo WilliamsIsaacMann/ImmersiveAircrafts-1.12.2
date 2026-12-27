@@ -35,12 +35,11 @@ jobs:
           }
           INIT
       - name: Build 1.12.2-forge
-        working-directory: ImmersiveAircrafts-1.12.2
         run: ./gradlew clean build --no-daemon --stacktrace
       - name: Verify jar and assets
         run: |
-          ls -la ImmersiveAircrafts-1.12.2/build/libs
-          JAR=ImmersiveAircrafts-1.12.2/build/libs/immersive_aircraft-1.12.2-forge-1.7.0.jar
+          ls -la build/libs
+          JAR=build/libs/immersive_aircraft-1.12.2-forge-1.7.0.jar
           test -s "$JAR"
           for f in \
             assets/immersive_aircraft/objects/biplane.bbmodel \
@@ -56,12 +55,12 @@ jobs:
           done
       - name: Verify JUnit tests ran
         run: |
-          test -d ImmersiveAircrafts-1.12.2/build/test-results/test
-          grep -q '<testsuite' ImmersiveAircrafts-1.12.2/build/test-results/test/*.xml
-          grep -h '<testsuite' ImmersiveAircrafts-1.12.2/build/test-results/test/*.xml | head -10
+          test -d build/test-results/test
+          grep -q '<testsuite' build/test-results/test/*.xml
+          grep -h '<testsuite' build/test-results/test/*.xml | head -10
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: immersive-aircraft-build-1.12.2-forge
-          path: ImmersiveAircrafts-1.12.2/build/libs/*.jar
+          path: build/libs/*.jar
           if-no-files-found: warn

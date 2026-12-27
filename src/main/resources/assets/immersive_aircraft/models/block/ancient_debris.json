@@ -1,0 +1,1 @@
+{ "parent": "block/cube_column", "textures": { "end": "immersive_aircraft:blocks/ancient_debris_top", "side": "immersive_aircraft:blocks/ancient_debris_side" } }

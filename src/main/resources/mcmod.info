@@ -1,0 +1,16 @@
+[
+  {
+    "modid": "${mod_id}",
+    "name": "${mod_name}",
+    "description": "${mod_description}",
+    "version": "${version}",
+    "mcversion": "${mcversion}",
+    "url": "https://github.com/WilliamsIsaacMann/ImmersiveAircrafts-1.12.2",
+    "updateUrl": "",
+    "authorList": ["Conczin (original)", "WilliamsIsaacMann (1.12.2 port)"],
+    "credits": "Port of Immersive Aircraft 1.7.0 (GPL-3.0) by Conczin / Luke100000",
+    "logoFile": "icon.png",
+    "screenshots": [],
+    "dependencies": []
+  }
+]

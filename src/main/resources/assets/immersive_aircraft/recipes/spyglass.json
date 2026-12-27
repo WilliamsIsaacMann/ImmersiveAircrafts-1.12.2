@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [" # ", " X ", " X "],
+  "key": {
+    "#": { "item": "immersive_aircraft:amethyst_shard" },
+    "X": { "item": "immersive_aircraft:copper_ingot" }
+  },
+  "result": { "item": "immersive_aircraft:spyglass" }
+}

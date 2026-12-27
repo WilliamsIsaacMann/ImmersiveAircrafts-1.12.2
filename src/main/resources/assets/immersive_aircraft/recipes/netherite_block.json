@@ -1,0 +1,6 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": ["###", "###", "###"],
+  "key": { "#": { "item": "immersive_aircraft:netherite_ingot" } },
+  "result": { "item": "immersive_aircraft:netherite_block" }
+}

@@ -1,0 +1,1 @@
+{ "parent": "immersive_aircraft:item/crossbow", "textures": { "layer0": "immersive_aircraft:items/crossbow_arrow" } }

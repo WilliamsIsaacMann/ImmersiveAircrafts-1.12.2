@@ -1,0 +1,200 @@
+package immersive_aircraft.entity;
+
+import immersive_aircraft.config.Config;
+import immersive_aircraft.entity.misc.Trail;
+import immersive_aircraft.entity.misc.TrailDescriptor;
+import immersive_aircraft.item.upgrade.VehicleStat;
+import immersive_aircraft.util.Utils;
+import immersive_aircraft.util.math.Axis;
+import immersive_aircraft.util.math.Matrix4f;
+import immersive_aircraft.util.math.Vector3f;
+import immersive_aircraft.util.math.Vector4f;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.World;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * Abstract aircraft, performing basic lift, glide, wind and trail physics.
+ * Ported verbatim from upstream AircraftEntity formulas.
+ */
+public abstract class AircraftEntity extends EngineVehicle {
+    protected double lastY;
+    public float inWaterLevel;
+
+    public AircraftEntity(World world, boolean canExplodeOnCrash) {
+        super(world, canExplodeOnCrash);
+    }
+
+    private List<Trail> trails = Collections.emptyList();
+
+    public List<Trail> getTrails() {
+        if (getVehicleData().getTrails().size() != trails.size()) {
+            trails = new ArrayList<>(getVehicleData().getTrails().size());
+            for (TrailDescriptor trail : getVehicleData().getTrails()) {
+                trails.add(new Trail(trail.length(), trail.gray()));
+            }
+        }
+        return trails;
+    }
+
+    protected float getBaseTrailWidth(Matrix4f transform, int index, TrailDescriptor trail) {
+        return 1.0f;
+    }
+
+    private void recordTrail(Matrix4f transform, int index, TrailDescriptor trail) {
+        Matrix4f t = new Matrix4f(transform);
+        t.translate(trail.x(), trail.y(), trail.z());
+        if (trail.rotate() != 0.0) {
+            t.rotate(Axis.ZP.rotationDegrees(engineRotation.getSmooth() * trail.rotate()));
+        }
+
+        Vector4f p0 = mulXVec(t, -trail.size());
+        Vector4f p1 = mulXVec(t, trail.size());
+
+        float trailStrength = Math.max(0.0f, Math.min(1.0f, getBaseTrailWidth(t, index, trail)));
+        getTrails().get(index).add(p0, p1, trailStrength);
+    }
+
+    private Vector4f mulXVec(Matrix4f mat, float x) {
+        return mat.transform(new Vector4f(x, 0.0f, 0.0f, 1.0f));
+    }
+
+    @Override
+    public void tick() {
+        prevRoll = roll;
+        if (onGround) {
+            setZRot(roll * 0.9f);
+        } else {
+            setZRot(-pressingInterpolatedX.getSmooth() * getProperties().get(VehicleStat.ROLL_FACTOR)
+                    * (1.0f - inWaterLevel));
+        }
+
+        if (Double.isNaN(motionX) || Double.isNaN(motionY) || Double.isNaN(motionZ)) {
+            motionX = 0;
+            motionY = 0;
+            motionZ = 0;
+            velocityChanged = true;
+        }
+
+        List<TrailDescriptor> trailDescriptors = getVehicleData().getTrails();
+        if (!trailDescriptors.isEmpty()) {
+            Matrix4f vehicleTransform = getVehicleTransform();
+            for (int i = 0; i < trailDescriptors.size(); i++) {
+                recordTrail(vehicleTransform, i, trailDescriptors.get(i));
+            }
+        }
+
+        if (inWater) {
+            inWaterLevel = Math.min(1.0f, inWaterLevel + 0.05f);
+        } else {
+            inWaterLevel = Math.max(0.0f, inWaterLevel - 0.05f);
+        }
+
+        super.tick();
+    }
+
+    protected void convertPower(Vec3d direction) {
+        Vec3d velocity = new Vec3d(motionX, motionY, motionZ);
+        double drag = Math.abs(direction.dot(velocity.normalize()));
+        Vec3d norm = velocity.normalize();
+        float lift = getLiftFactor(direction);
+        Vec3d steered = new Vec3d(
+                norm.x + (direction.x - norm.x) * lift,
+                norm.y + (direction.y - norm.y) * lift,
+                norm.z + (direction.z - norm.z) * lift);
+        Vec3d result = steered.scale(velocity.length() * (drag * getProperties().get(VehicleStat.FRICTION)
+                + (1.0 - getProperties().get(VehicleStat.FRICTION))));
+        motionX = result.x;
+        motionY = result.y;
+        motionZ = result.z;
+        velocityChanged = true;
+    }
+
+    protected float getLiftFactor(Vec3d direction) {
+        return getProperties().get(VehicleStat.LIFT);
+    }
+
+    protected double getGlideAcceleration(Vec3d direction, double heightDifference) {
+        return heightDifference * getProperties().get(VehicleStat.GLIDE_FACTOR) * (1.0 - Math.abs(direction.y));
+    }
+
+    @Override
+    protected float getGroundDecay() {
+        float gravity = MathHelper.clamp((float) getGravity() / 0.04f, 0.0f, 1.0f);
+        float upgrade = Math.min(1.0f, getProperties().get(VehicleStat.ACCELERATION) * 0.5f);
+        return (super.getGroundDecay() * gravity + (1.0f - gravity)) * (1.0f - upgrade) + upgrade;
+    }
+
+    @Override
+    protected void updateController() {
+        setYRot(rotationYaw - getProperties().get(VehicleStat.YAW_SPEED) * pressingInterpolatedX.getSmooth());
+
+        if (!onGround) {
+            setXRot(rotationPitch + getProperties().get(VehicleStat.PITCH_SPEED) * pressingInterpolatedZ.getSmooth());
+        }
+        setXRot(rotationPitch * (1.0f - getProperties().getAdditive(VehicleStat.STABILIZER)));
+    }
+
+    @Override
+    protected void updateVelocity() {
+        Vector3f direction = getForwardDirection();
+        Vec3d forward = toVec3d(direction);
+
+        float diff = (float) (lastY - posY);
+        if (lastY != 0.0 && getProperties().get(VehicleStat.GLIDE_FACTOR) > 0 && diff != 0.0) {
+            double accel = getGlideAcceleration(forward, diff);
+            motionX += forward.x * accel;
+            motionY += forward.y * accel;
+            motionZ += forward.z * accel;
+            velocityChanged = true;
+        }
+        lastY = (float) posY;
+
+        convertPower(forward);
+
+        applyFriction();
+
+        if (onGround) {
+            setXRot((rotationPitch + getProperties().get(VehicleStat.GROUND_PITCH)) * 0.9f
+                    - getProperties().get(VehicleStat.GROUND_PITCH));
+        } else if (!inWater) {
+            Vector3f effect = getWindEffect();
+            setXRot(rotationPitch + effect.x);
+            setYRot(rotationYaw + effect.z);
+
+            float offsetStrength = 0.005f;
+            motionX += effect.x * offsetStrength;
+            motionZ += effect.z * offsetStrength;
+            velocityChanged = true;
+        }
+    }
+
+    @Override
+    public void chill() {
+        super.chill();
+        lastY = 0.0f;
+    }
+
+    public float getWindStrength() {
+        float sensitivity = getProperties().get(VehicleStat.WIND);
+        float thundering = world.thunderingStrength;
+        float raining = world.rainingStrength;
+        float weather = (float) ((Config.getInstance().windClearWeather
+                + new Vec3d(motionX, motionY, motionZ).length())
+                + thundering * Config.getInstance().windThunderWeather
+                + raining * Config.getInstance().windRainWeather);
+        return weather * sensitivity;
+    }
+
+    public Vector3f getWindEffect() {
+        float wind = getWindStrength();
+        float mass = Math.max(0.001f, getProperties().get(VehicleStat.MASS));
+        float nx = (float) (Utils.cosNoise(ticksExisted / 20.0 / mass) * wind);
+        float nz = (float) (Utils.cosNoise(ticksExisted / 21.0 / mass) * wind);
+        return new Vector3f(nx, 0.0f, nz);
+    }
+}

@@ -1,0 +1,5 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [ { "item": "immersive_aircraft:copper_ingot" } ],
+  "result": { "item": "immersive_aircraft:copper_nugget", "count": 9 }
+}
