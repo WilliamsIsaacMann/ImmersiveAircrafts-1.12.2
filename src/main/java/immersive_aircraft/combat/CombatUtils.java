@@ -44,8 +44,7 @@ public final class CombatUtils {
     }
 
     public static DamageSource hurtSource(Entity projectile, Entity owner) {
-        return DamageSource.causeThrownDamage(projectile,
-                owner instanceof EntityLivingBase ? (EntityLivingBase) owner : null);
+        return DamageSource.causeThrownDamage(projectile, owner);
     }
 
     public static void applyImpact(Entity target, Entity projectile, Entity owner, float damage) {
