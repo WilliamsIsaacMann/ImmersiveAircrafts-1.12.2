@@ -61,7 +61,8 @@ public class BBModelParityTest {
             for (Map.Entry<String, JsonElement> face : faces.entrySet()) {
                 JsonObject f = face.getValue().getAsJsonObject();
                 JsonArray vertices = f.getAsJsonArray("vertices");
-                if (!f.has("texture") || f.get("texture").isJsonNull() || vertices == null || vertices.size() != 4) {
+                // Upstream BBMesh parses every quad face; a missing "texture" member defaults to texture 0.
+                if (vertices == null || vertices.size() != 4) {
                     continue;
                 }
                 rawFaces++;
@@ -70,17 +71,13 @@ public class BBModelParityTest {
                 rawUvPairs += rawUv.isJsonObject() ? rawUv.getAsJsonObject().size() : rawUv.getAsJsonArray().size();
             }
         }
-        assertEquals(97, rawFaces);
-        assertEquals(388, rawUvPairs);
+        assertEquals(101, rawFaces);
+        assertEquals(404, rawUvPairs);
 
         int parsedFaces = 0;
         int parsedVertices = 0;
         for (BBObject object : model.objects.values()) {
             if (object instanceof BBFaceContainer) {
-                System.out.println("PARITY_FACES " + object.getName() + " " + ((BBFaceContainer) object).getFaces().iterator().hasNext());
-                int cnt = 0;
-                for (BBFace ff : ((BBFaceContainer) object).getFaces()) cnt++;
-                System.out.println("PARITY_FACE_COUNT " + object.getName() + " " + cnt);
                 for (BBFace face : ((BBFaceContainer) object).getFaces()) {
                     parsedFaces++;
                     assertEquals(4, face.vertices.length);
@@ -89,9 +86,8 @@ public class BBModelParityTest {
                 }
             }
         }
-        assertEquals(rawFaces, parsedFaces, "rawFaces=" + rawFaces + " parsedFaces=" + parsedFaces
-                + " objects=" + model.objects.size() + " rawUvPairs=" + rawUvPairs);
-        assertEquals(rawUvPairs, parsedVertices, "rawUvPairs=" + rawUvPairs + " parsedVertices=" + parsedVertices);
+        assertEquals(rawFaces, parsedFaces);
+        assertEquals(rawUvPairs, parsedVertices);
     }
 
     @Test
