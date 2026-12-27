@@ -77,6 +77,10 @@ public class BBModelParityTest {
         int parsedVertices = 0;
         for (BBObject object : model.objects.values()) {
             if (object instanceof BBFaceContainer) {
+                System.out.println("PARITY_FACES " + object.getName() + " " + ((BBFaceContainer) object).getFaces().iterator().hasNext());
+                int cnt = 0;
+                for (BBFace ff : ((BBFaceContainer) object).getFaces()) cnt++;
+                System.out.println("PARITY_FACE_COUNT " + object.getName() + " " + cnt);
                 for (BBFace face : ((BBFaceContainer) object).getFaces()) {
                     parsedFaces++;
                     assertEquals(4, face.vertices.length);
