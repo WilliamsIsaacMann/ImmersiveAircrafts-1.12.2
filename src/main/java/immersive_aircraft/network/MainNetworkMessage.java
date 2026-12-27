@@ -2,6 +2,7 @@ package immersive_aircraft.network;
 
 import immersive_aircraft.cobalt.network.Message;
 import immersive_aircraft.cobalt.network.NetworkHandler;
+import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import net.minecraft.network.PacketBuffer;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
@@ -40,18 +41,20 @@ public class MainNetworkMessage implements IMessage, IMessageHandler<MainNetwork
     }
 
     @Override
-    public void fromBytes(PacketBuffer buf) {
-        id = buf.readVarInt();
-        int length = buf.readVarInt();
+    public void fromBytes(ByteBuf buf) {
+        PacketBuffer packet = new PacketBuffer(buf);
+        id = packet.readVarInt();
+        int length = packet.readVarInt();
         payload = new byte[length];
-        buf.readBytes(payload);
+        packet.readBytes(payload);
     }
 
     @Override
-    public void toBytes(PacketBuffer buf) {
-        buf.writeVarInt(id);
-        buf.writeVarInt(payload.length);
-        buf.writeBytes(payload);
+    public void toBytes(ByteBuf buf) {
+        PacketBuffer packet = new PacketBuffer(buf);
+        packet.writeVarInt(id);
+        packet.writeVarInt(payload.length);
+        packet.writeBytes(payload);
     }
 
     @Override

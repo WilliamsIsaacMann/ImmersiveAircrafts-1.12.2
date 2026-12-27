@@ -99,7 +99,7 @@ public abstract class AircraftEntity extends EngineVehicle {
 
     protected void convertPower(Vec3d direction) {
         Vec3d velocity = new Vec3d(motionX, motionY, motionZ);
-        double drag = Math.abs(direction.dot(velocity.normalize()));
+        double drag = Math.abs(direction.dotProduct(velocity.normalize()));
         Vec3d norm = velocity.normalize();
         float lift = getLiftFactor(direction);
         Vec3d steered = new Vec3d(

@@ -26,7 +26,7 @@ public class SpeedIndicator implements Indicator {
     @Override
     public void update(Minecraft client, EngineVehicle aircraft) {
         Vec3d speed = aircraft.getSpeedVector().scale(20.0d);
-        dir = Vec3d.fromPitchYaw(aircraft.getRotationVector());
+        dir = aircraft.getLookVec();
         if (!speed.equals(lastSpeed)) {
             iSpeed = speed.add(HudCanvas.reverse(lastSpeed));
             iSpeedRt = iSpeed.scale(-1 / 30.0f);

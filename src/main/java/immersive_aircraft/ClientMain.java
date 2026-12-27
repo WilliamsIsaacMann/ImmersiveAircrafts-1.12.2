@@ -125,8 +125,8 @@ public class ClientMain extends ServerMain {
             }
 
             boolean scoping = player != null
-                    && player.getVehicle() instanceof InventoryVehicleEntity
-                    && ((InventoryVehicleEntity) player.getVehicle()).isScoping(player);
+                    && player.getRidingEntity() instanceof InventoryVehicleEntity
+                    && ((InventoryVehicleEntity) player.getRidingEntity()).isScoping(player);
             if (scoping != isZooming) {
                 isZooming = scoping;
                 if (isZooming) {
@@ -140,12 +140,12 @@ public class ClientMain extends ServerMain {
                 }
             }
 
-            if (player != null && player.getVehicle() instanceof InventoryVehicleEntity) {
+            if (player != null && player.getRidingEntity() instanceof InventoryVehicleEntity) {
                 activeTicks++;
                 if (activeTicks > 20
                         && AircraftInput.strength(KeyBindings.use) > 0.5f
                         && player.getHeldItemMainhand().isEmpty()) {
-                    ((InventoryVehicleEntity) player.getVehicle()).clientFireWeapons(player);
+                    ((InventoryVehicleEntity) player.getRidingEntity()).clientFireWeapons(player);
                 }
             } else {
                 activeTicks = 0;

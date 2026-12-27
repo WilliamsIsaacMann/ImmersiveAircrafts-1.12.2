@@ -42,16 +42,20 @@ public class VehicleUpgradesMessage implements Message {
         buf.writeInt(source.size());
         for (Map.Entry<Item, VehicleUpgrade> entry : source.entrySet()) {
             ResourceLocation key = ForgeRegistries.ITEMS.getKey(entry.getKey());
-            buf.writeString(key == null ? "" : key.toString(), MAX_STRING_LENGTH);
+            buf.writeString(truncate(key == null ? "" : key.toString()));
             writeUpgrade(buf, entry.getValue());
         }
+    }
+
+    private static String truncate(String text) {
+        return text.length() <= MAX_STRING_LENGTH ? text : text.substring(0, MAX_STRING_LENGTH);
     }
 
     protected void writeUpgrade(PacketBuffer buf, VehicleUpgrade upgrade) {
         Map<VehicleStat, Float> upgradeMap = upgrade.getAll();
         buf.writeInt(upgradeMap.size());
         for (Map.Entry<VehicleStat, Float> entry : upgradeMap.entrySet()) {
-            buf.writeString(entry.getKey().name(), MAX_STRING_LENGTH);
+            buf.writeString(truncate(entry.getKey().name()));
             buf.writeFloat(entry.getValue());
         }
     }

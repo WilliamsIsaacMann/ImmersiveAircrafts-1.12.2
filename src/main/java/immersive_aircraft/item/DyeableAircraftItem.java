@@ -72,7 +72,7 @@ public class DyeableAircraftItem extends AircraftItem {
             }
             if (!world.isRemote) {
                 removeColor(stack);
-                BlockCauldron.setWaterLevel(world, pos, state, level - 1);
+                ((BlockCauldron) state.getBlock()).setWaterLevel(world, pos, state, level - 1);
                 event.getEntityPlayer().addStat(net.minecraft.stats.StatList.ARMOR_CLEANED);
             }
             event.setUseBlock(Event.Result.DENY);

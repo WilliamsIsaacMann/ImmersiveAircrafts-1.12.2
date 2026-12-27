@@ -68,7 +68,7 @@ public final class VehicleTransforms {
                 LOGGER.warn("[immersive_aircraft] Failed to read vehicle normal transform", e);
             }
         }
-        return eulerRotation(entity.rotationYaw, entity.rotationPitch, roll(entity));
+        return new Matrix3f().rotate(eulerRotation(entity.rotationYaw, entity.rotationPitch, roll(entity)));
     }
 
     public static Matrix4f fullTransform(VehicleEntity entity) {

@@ -640,7 +640,7 @@ public abstract class VehicleEntity extends Entity {
             move(MoverType.SELF, motionX, motionY, motionZ);
         }
 
-        checkInsideBlocks();
+        doBlockCollisions();
 
         // Auto enter
         List<Entity> nearby = world.getEntitiesWithinAABBExcludingEntity(this,
@@ -921,7 +921,7 @@ public abstract class VehicleEntity extends Entity {
         }
     }
 
-    @Override
+    /** Called by MouseFlight; 1.12.2 Entity has no onPassengerTurned hook. */
     public void onPassengerTurned(Entity passenger) {
         copyEntityData(passenger);
     }
@@ -1236,7 +1236,7 @@ public abstract class VehicleEntity extends Entity {
         return 1.0f;
     }
 
-    @Override
+    /** 1.12.2 Entity has no shouldRenderAtSqrDistance; kept for renderer parity. */
     public boolean shouldRenderAtSqrDistance(double distance) {
         double d = Config.getInstance().renderDistance * getViewScale();
         return distance < d * d;

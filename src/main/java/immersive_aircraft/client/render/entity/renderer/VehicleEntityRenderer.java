@@ -55,7 +55,7 @@ public abstract class VehicleEntityRenderer<T extends VehicleEntity> extends Ren
     public void renderLocal(T entity, float yaw, float partialTicks) {
         // Hurt wobble (upstream VehicleEntityRenderer.renderLocal)
         float h = (float) entity.getHurtTime() - partialTicks;
-        float j = entity.getDamage() - partialTicks;
+        float j = entity.getDamageTaken() - partialTicks;
         if (j < 0.0f) {
             j = 0.0f;
         }

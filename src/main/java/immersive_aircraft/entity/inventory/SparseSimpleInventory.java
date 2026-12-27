@@ -86,7 +86,7 @@ public class SparseSimpleInventory implements IInventory {
             if (lastSyncIndex == 0) return;
             int index = entity.ticksExisted % lastSyncIndex;
             if (index >= stacks.length) return;
-            ItemStack stack = getItem(index);
+            ItemStack stack = getStackInSlot(index);
             ItemStack trackedStack = tracked[index];
             if (!ItemStack.areItemsEqual(stack, trackedStack) || !ItemStack.areItemStackTagsEqual(stack, trackedStack)) {
                 tracked[index] = stack.copy();

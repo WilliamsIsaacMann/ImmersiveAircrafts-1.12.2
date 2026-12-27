@@ -6,7 +6,7 @@ import immersive_aircraft.screen.VehicleScreenHandler;
 import immersive_aircraft.util.Rect2iCommon;
 import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.DamageSource;
 
 import java.util.ArrayList;
@@ -30,7 +30,7 @@ public final class CombatUtils {
         if (target == null || !target.isEntityAlive()) {
             return false;
         }
-        if (target instanceof EntityLivingBase && ((EntityLivingBase) target).isSpectator()) {
+        if (target instanceof EntityPlayer && ((EntityPlayer) target).isSpectator()) {
             return false;
         }
         boolean pickable = target instanceof immersive_aircraft.entity.VehicleEntity

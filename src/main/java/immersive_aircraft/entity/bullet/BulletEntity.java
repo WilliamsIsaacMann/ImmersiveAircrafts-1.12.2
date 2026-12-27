@@ -31,6 +31,11 @@ public class BulletEntity extends Entity {
         return SCALE;
     }
 
+    /** Convenience overload matching upstream's Vector3f-based setPos(float,float,float). */
+    public void setPos(float x, float y, float z) {
+        this.setPosition((double) x, (double) y, (double) z);
+    }
+
     public float getDamage() {
         return damage;
     }
@@ -144,8 +149,8 @@ public class BulletEntity extends Entity {
     }
 
     @Override
-    public boolean shouldRenderAtSqrDistance(double distance) {
-        double d = this.getBoundingBox().getAverageEdgeLength() * 10.0;
+    public boolean isInRangeToRenderDist(double distance) {
+        double d = this.getEntityBoundingBox().getAverageEdgeLength() * 10.0;
         if (Double.isNaN(d)) {
             d = 10.0;
         }

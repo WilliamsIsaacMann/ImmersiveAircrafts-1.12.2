@@ -48,7 +48,7 @@ public class OverlayRenderer {
 
     public static void renderOverlay(HudCanvas context, float tickDelta, int barHeightOffset, float partialTicks) {
         Minecraft client = Minecraft.getMinecraft();
-        if (client.gameSettings.hideGui) {
+        if (client.gameSettings.hideGUI) {
             return;
         }
 
@@ -80,7 +80,7 @@ public class OverlayRenderer {
 
     public static void renderVehicleHealth(HudCanvas context, int barHeightOffset) {
         Minecraft client = Minecraft.getMinecraft();
-        if (!client.gameSettings.hideGui && client.player != null) {
+        if (!client.gameSettings.hideGUI && client.player != null) {
             net.minecraft.entity.Entity root = client.player.getLowestRidingEntity();
             if (root instanceof VehicleEntity) {
                 INSTANCE.renderAircraftHealth(client, context, (VehicleEntity) root, barHeightOffset);
@@ -90,7 +90,7 @@ public class OverlayRenderer {
 
     public static void renderEngineGauge(HudCanvas context, float tickDelta) {
         Minecraft client = Minecraft.getMinecraft();
-        if (!client.gameSettings.hideGui && client.player != null && Config.getInstance().showHotbarEngineGauge) {
+        if (!client.gameSettings.hideGUI && client.player != null && Config.getInstance().showHotbarEngineGauge) {
             net.minecraft.entity.Entity root = client.player.getLowestRidingEntity();
             if (root instanceof EngineVehicle) {
                 INSTANCE.renderAircraftGui(client, context, tickDelta, (EngineVehicle) root);
@@ -267,6 +267,14 @@ public class OverlayRenderer {
         renderLine(context, x01, y01, x02, y02, color, dotLine, false);
     }
 
+    /** Mirrors modern GuiGraphics.renderOutline: a 1 px border around the given rectangle. */
+    public static void renderOutline(HudCanvas context, int x, int y, int width, int height, int color) {
+        context.fill(x, y, x + width, y + 1, color);
+        context.fill(x, y + height - 1, x + width, y + height, color);
+        context.fill(x, y + 1, x + 1, y + height - 1, color);
+        context.fill(x + width - 1, y + 1, x + width, y + height - 1, color);
+    }
+
     public static void renderLine(HudCanvas context, int x01, int y01, int x02, int y02, int color, boolean dotLine, boolean dropShadow) {
         if (Math.abs(y02 - y01) > Math.abs(x02 - x01)) {
             int y1 = Math.min(y01, y02),
@@ -282,7 +290,7 @@ public class OverlayRenderer {
             }
             Iterator<Integer> it = IntStream.range(y1, y2 + 1).iterator();
             while (it.hasNext()) {
-                int py = it.nextInt();
+                int py = it.next().intValue();
                 int dx = x1 + (int) ((x2 - x1) * ((py - y1) / (float) (y2 - y1)));
                 if (!dotLine || (py & 1) != 0) {
                     if (dropShadow) {
@@ -305,7 +313,7 @@ public class OverlayRenderer {
             }
             Iterator<Integer> it = IntStream.range(x1, x2 + 1).iterator();
             while (it.hasNext()) {
-                int px = it.nextInt();
+                int px = it.next().intValue();
                 int dy = y1 + (int) ((y2 - y1) * ((px - x1) / (float) (x2 - x1)));
                 if (!dotLine || (px & 1) != 0) {
                     if (dropShadow) {

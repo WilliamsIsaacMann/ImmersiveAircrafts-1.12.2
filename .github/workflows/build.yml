@@ -48,7 +48,7 @@ jobs:
             assets/immersive_aircraft/textures/entity/trail.png \
             assets/immersive_aircraft/models/item/biplane.json \
             data/immersive_aircraft/aircraft/biplane.json \
-            data/immersive_aircraft/recipe/biplane.json \
+            assets/immersive_aircraft/recipes/biplane.json \
             assets/immersive_aircraft/lang/en_us.lang \
             assets/immersive_aircraft/sounds.json; do
             unzip -l "$JAR" | grep -q " $f\$" || { echo "MISSING: $f"; exit 1; }

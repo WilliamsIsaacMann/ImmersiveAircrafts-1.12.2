@@ -117,21 +117,19 @@ public final class ImmersiveAircraftMod implements IGuiHandler {
         VehicleUpgradeRegistry.INSTANCE.reset();
 
         String folder = "/data/" + Main.MOD_ID + "/aircraft_upgrades/";
+        // Explicit list (directory getResourceAsStream is not reliable inside a JAR).
         List<String> names = new ArrayList<>();
-        try (InputStream directory = ImmersiveAircraftMod.class.getResourceAsStream(folder)) {
-            if (directory != null) {
-                BufferedReader reader = new BufferedReader(new InputStreamReader(directory, StandardCharsets.UTF_8));
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    line = line.trim();
-                    if (line.endsWith(".json")) {
-                        names.add(line.substring(0, line.length() - ".json".length()));
-                    }
-                }
-            }
-        } catch (IOException e) {
-            Main.LOGGER.warn("Could not list aircraft upgrades: {}", e.getMessage());
-        }
+        names.add("eco_engine");
+        names.add("enhanced_propeller");
+        names.add("gyroscope");
+        names.add("gyroscope_dials");
+        names.add("gyroscope_hud");
+        names.add("hull_reinforcement");
+        names.add("improved_landing_gear");
+        names.add("industrial_gears");
+        names.add("nether_engine");
+        names.add("steel_boiler");
+        names.add("sturdy_pipes");
 
         for (String name : names) {
             ResourceLocation id = new ResourceLocation(Main.MOD_ID, name);

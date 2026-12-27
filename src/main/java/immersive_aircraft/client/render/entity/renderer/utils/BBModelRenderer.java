@@ -164,7 +164,7 @@ public class BBModelRenderer {
                                    float red, float green, float blue, float alpha,
                                    TextureProvider provider) {
         FloatBuffer matrixBuffer = MATRIX_BUFFER.get();
-        GL11.glGetFloatv(GL11.GL_MODELVIEW_MATRIX, matrixBuffer);
+        GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, matrixBuffer);
         matrixBuffer.rewind();
         float[] m = new float[16];
         matrixBuffer.get(m);
@@ -273,7 +273,7 @@ public class BBModelRenderer {
                                         float red, float green, float blue, float alpha,
                                         float distanceScale, float baseScale) {
         FloatBuffer matrixBuffer = MATRIX_BUFFER.get();
-        GL11.glGetFloatv(GL11.GL_MODELVIEW_MATRIX, matrixBuffer);
+        GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, matrixBuffer);
         matrixBuffer.rewind();
         float[] m = new float[16];
         matrixBuffer.get(m);

@@ -36,7 +36,8 @@ public class AircraftDataMessage implements Message {
     public void encode(PacketBuffer buf) {
         buf.writeInt(data.size());
         for (Map.Entry<ResourceLocation, VehicleData> entry : data.entrySet()) {
-            buf.writeString(entry.getKey().toString(), MAX_STRING_LENGTH);
+            String id = entry.getKey().toString();
+            buf.writeString(id.length() <= MAX_STRING_LENGTH ? id : id.substring(0, MAX_STRING_LENGTH));
             entry.getValue().encode(buf);
         }
     }

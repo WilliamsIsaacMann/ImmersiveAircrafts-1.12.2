@@ -29,6 +29,7 @@ import net.minecraft.nbt.NBTTagList;
 import net.minecraft.util.EnumActionResult;
 import net.minecraft.util.EnumHand;
 import net.minecraft.util.EnumParticleTypes;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.text.ITextComponent;
 import net.minecraft.util.text.TextComponentString;
 import net.minecraft.world.IInteractionObject;
@@ -145,7 +146,7 @@ public abstract class InventoryVehicleEntity extends DyeableVehicleEntity implem
     @Override
     public EnumActionResult interact(EntityPlayer player, EnumHand hand) {
         if (getHealth() >= 1.0f) {
-            if (!world.isRemote && player.isSneaking() && !isPassengerOfSameVehicle(player)) {
+            if (!world.isRemote && player.isSneaking() && player.getRidingEntity() != this) {
                 Entity primaryPassenger = getPassengerInSeat(0);
                 if (primaryPassenger != null) {
                     primaryPassenger.dismountRidingEntity();
@@ -398,7 +399,7 @@ public abstract class InventoryVehicleEntity extends DyeableVehicleEntity implem
 
     @Override
     public boolean isUsableByPlayer(EntityPlayer player) {
-        return !isDead && getDistanceToEntity(player) < 8.0F;
+        return !isDead && getDistance(player) < 8.0F;
     }
 
     @Override
@@ -445,12 +446,12 @@ public abstract class InventoryVehicleEntity extends DyeableVehicleEntity implem
 
     @Override
     public boolean hasCustomName() {
-        return hasCustomNameTag();
+        return super.hasCustomName();
     }
 
     @Override
     public ITextComponent getDisplayName() {
-        return hasCustomNameTag() ? new TextComponentString(getCustomNameTag()) : new TextComponentString(getName());
+        return hasCustomName() ? new TextComponentString(getCustomNameTag()) : new TextComponentString(getName());
     }
 
     @Override

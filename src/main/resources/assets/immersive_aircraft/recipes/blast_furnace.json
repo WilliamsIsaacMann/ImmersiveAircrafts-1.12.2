@@ -1,9 +1,10 @@
 {
   "type": "minecraft:crafting_shaped",
-  "pattern": ["III", "IFI", "III"],
+  "pattern": ["III", "IXI", "###"],
   "key": {
     "I": { "item": "minecraft:iron_ingot" },
-    "F": { "item": "minecraft:furnace" }
+    "X": { "item": "minecraft:furnace" },
+    "#": { "item": "minecraft:stone", "data": 2 }
   },
   "result": { "item": "immersive_aircraft:blast_furnace" }
 }

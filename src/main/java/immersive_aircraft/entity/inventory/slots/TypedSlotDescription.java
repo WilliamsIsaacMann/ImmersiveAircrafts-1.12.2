@@ -5,12 +5,13 @@ import immersive_aircraft.entity.InventoryVehicleEntity;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
 import net.minecraft.network.PacketBuffer;
 
 import java.util.function.Predicate;
 
 public class TypedSlotDescription extends TooltippedSlotDescription {
-    final Predicate<Item> predicate;
+    final Predicate<ItemStack> predicate;
     final int maxStackSize;
 
     public TypedSlotDescription(String type, int index, int x, int y, JsonObject json) {
@@ -19,11 +20,12 @@ public class TypedSlotDescription extends TooltippedSlotDescription {
 
     public TypedSlotDescription(String type, int index, int x, int y, JsonObject json,
                                 Class<? extends Item> clazz, int maxStackSize) {
-        this(type, index, x, y, json, clazz::isInstance, maxStackSize);
+        this(type, index, x, y, json, stack -> stack != null && !stack.isEmpty() && clazz.isInstance(stack.getItem()),
+                maxStackSize);
     }
 
     public TypedSlotDescription(String type, int index, int x, int y, JsonObject json,
-                                Predicate<Item> predicate, int maxStackSize) {
+                                Predicate<ItemStack> predicate, int maxStackSize) {
         super(type, index, x, y, json);
         this.predicate = predicate;
         this.maxStackSize = maxStackSize;
@@ -34,10 +36,10 @@ public class TypedSlotDescription extends TooltippedSlotDescription {
     }
 
     public TypedSlotDescription(String type, PacketBuffer buffer, Class<? extends Item> clazz) {
-        this(type, buffer, clazz::isInstance);
+        this(type, buffer, stack -> stack != null && !stack.isEmpty() && clazz.isInstance(stack.getItem()));
     }
 
-    public TypedSlotDescription(String type, PacketBuffer buffer, Predicate<Item> predicate) {
+    public TypedSlotDescription(String type, PacketBuffer buffer, Predicate<ItemStack> predicate) {
         super(type, buffer);
         this.predicate = predicate;
         this.maxStackSize = buffer.readInt();
@@ -50,8 +52,7 @@ public class TypedSlotDescription extends TooltippedSlotDescription {
 
     @Override
     public Slot getSlot(IInventory inventory) {
-        return new TypedSlot(stack -> stack != null && !stack.isEmpty() && predicate.test(stack.getItem()),
-                maxStackSize, inventory, index, x, y);
+        return new TypedSlot(predicate, maxStackSize, inventory, index, x, y);
     }
 
     @Override
