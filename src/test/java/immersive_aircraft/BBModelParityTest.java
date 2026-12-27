@@ -85,8 +85,9 @@ public class BBModelParityTest {
                 }
             }
         }
-        assertEquals(rawFaces, parsedFaces);
-        assertEquals(rawUvPairs, parsedVertices);
+        assertEquals(rawFaces, parsedFaces, "rawFaces=" + rawFaces + " parsedFaces=" + parsedFaces
+                + " objects=" + model.objects.size() + " rawUvPairs=" + rawUvPairs);
+        assertEquals(rawUvPairs, parsedVertices, "rawUvPairs=" + rawUvPairs + " parsedVertices=" + parsedVertices);
     }
 
     @Test
