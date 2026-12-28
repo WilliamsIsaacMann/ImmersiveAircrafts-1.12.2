@@ -564,7 +564,7 @@ public abstract class VehicleEntity extends Entity {
         lerpTo(x, y, z, yaw, pitch, teleportDuration);
     }
 
-    protected boolean useAirplaneControls() {
+    public boolean useAirplaneControls() {
         return false;
     }
 
