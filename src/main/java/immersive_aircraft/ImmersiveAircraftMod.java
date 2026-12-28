@@ -47,7 +47,7 @@ import java.util.Map;
  */
 @Mod(modid = Main.MOD_ID, name = "Immersive Aircraft (Biplane)", version = "1.7.0",
         acceptedMinecraftVersions = "[1.12.2]",
-        dependencies = "required-after:Forge@[14.23.5.2847,)")
+        dependencies = "required-after:forge@[14.23.5.2847,)")
 public final class ImmersiveAircraftMod implements IGuiHandler {
     public static final int GUI_VEHICLE = 1;
 
