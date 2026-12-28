@@ -23,7 +23,7 @@ public abstract class AirplaneEntity extends AircraftEntity {
     }
 
     @Override
-    protected boolean useAirplaneControls() {
+    public boolean useAirplaneControls() {
         return true;
     }
 
