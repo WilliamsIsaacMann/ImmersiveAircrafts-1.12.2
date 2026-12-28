@@ -21,8 +21,8 @@ public final class CombatUtils {
     }
 
     /** Convenience entry point delegating to WeaponRegistry's entity registration. */
-    public static void registerEntities(int startId) {
-        WeaponRegistry.registerEntities(startId);
+    public static void registerEntities(Object mod, int startId) {
+        WeaponRegistry.registerEntities(mod, startId);
     }
 
     /** Matches upstream AbstractHurtingProjectile#canHitEntity on 1.12.2. */
