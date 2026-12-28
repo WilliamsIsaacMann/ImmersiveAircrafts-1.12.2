@@ -1,7 +1,7 @@
 package immersive_aircraft;
 
-import immersive_aircraft.data.VehicleData;
 import immersive_aircraft.data.VehicleDataLoader;
+import immersive_aircraft.entity.misc.VehicleData;
 import immersive_aircraft.entity.BiplaneEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.crafting.CraftingManager;
