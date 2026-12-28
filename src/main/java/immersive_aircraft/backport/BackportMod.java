@@ -114,7 +114,11 @@ public final class BackportMod {
     }
 
     private static Item registerItem(String name, Item item) {
-        item.setRegistryName(name);
+        // ItemBackport sets its own registry name in the constructor; Forge 1.12.2
+        // forbids calling setRegistryName twice on the same entry.
+        if (item.getRegistryName() == null) {
+            item.setRegistryName(name);
+        }
         ForgeRegistries.ITEMS.register(item);
         return item;
     }
