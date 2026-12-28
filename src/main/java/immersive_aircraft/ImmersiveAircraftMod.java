@@ -90,6 +90,9 @@ public final class ImmersiveAircraftMod implements IGuiHandler {
     public void postInit(FMLPostInitializationEvent event) {
         BackportMod.postInit(event);
         proxy.postInit(event);
+        if (Boolean.getBoolean("immersive_aircraft.smokeTest")) {
+            SmokeTest.install();
+        }
     }
 
     @Override
