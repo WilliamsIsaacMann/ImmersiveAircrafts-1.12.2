@@ -67,10 +67,10 @@ public abstract class AirplaneEntity extends AircraftEntity {
         super.updateController();
 
         // engine control
-        float throttle = world.isRemote ? AircraftInput.throttle() : -1;
+        float throttle = world.isRemote ? immersive_aircraft.client.VehicleClientInput.airplaneThrottle() : -1;
         float brake = Math.max(0, -movementY);
         if (throttle > 0 || (throttle == 0 && previousThrottle > 0)) {
-            brake = AircraftInput.strength(KeyBindings.throttleDown);
+            brake = immersive_aircraft.client.VehicleClientInput.airplaneBrake();
             setEngineTarget(Math.max(0, throttle - brake));
         } else if (movementY != 0) {
             previousThrottle = 0;

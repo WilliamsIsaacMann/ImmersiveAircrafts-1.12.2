@@ -1,5 +1,7 @@
 package immersive_aircraft.client;
 
+import net.minecraftforge.fml.relauncher.Side;
+import net.minecraftforge.fml.relauncher.SideOnly;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraftforge.client.settings.KeyConflictContext;
 import org.lwjgl.input.Keyboard;
@@ -14,6 +16,7 @@ import org.lwjgl.input.Mouse;
  * intentionally share vanilla keys (WASD/Space/Shift/right click) and Forge's
  * map would only deliver key events to one binding per key code.</p>
  */
+@SideOnly(Side.CLIENT)
 public class AircraftKeyBinding extends KeyBinding {
     private final KeyBinding fallback;
     private boolean lastDown;

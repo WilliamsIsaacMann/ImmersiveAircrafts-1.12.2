@@ -1,5 +1,7 @@
 package immersive_aircraft.client;
 
+import net.minecraftforge.fml.relauncher.Side;
+import net.minecraftforge.fml.relauncher.SideOnly;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.util.math.MathHelper;
@@ -12,6 +14,7 @@ import net.minecraft.util.math.MathHelper;
  * does when no controller triggered is pressed; the keyboard ramp in
  * AirplaneEntity.updateController then drives the throttle from movementY.</p>
  */
+@SideOnly(Side.CLIENT)
 public final class AircraftInput {
     private static ControllerInput controller = key -> -1;
     private static boolean initialized;

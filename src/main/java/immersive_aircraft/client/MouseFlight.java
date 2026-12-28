@@ -5,6 +5,8 @@ import immersive_aircraft.entity.AircraftEntity;
 import immersive_aircraft.entity.AirplaneEntity;
 import immersive_aircraft.entity.VehicleEntity;
 import immersive_aircraft.item.upgrade.VehicleStat;
+import net.minecraftforge.fml.relauncher.Side;
+import net.minecraftforge.fml.relauncher.SideOnly;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.gui.ScaledResolution;
@@ -21,6 +23,7 @@ import org.lwjgl.opengl.GL11;
  * Mouse steering is toggled with the MOUSE_CONTROL key, free look is a hold,
  * and yaw/pitch errors steer the aircraft using the exact upstream constants.
  */
+@SideOnly(Side.CLIENT)
 public final class MouseFlight {
     public static final float CROSSHAIR_HEIGHT = 0.33f;
     public static final ResourceLocation NOSE_CURSOR = Main.locate("textures/gui/sprites/hud/flight_nose.png");

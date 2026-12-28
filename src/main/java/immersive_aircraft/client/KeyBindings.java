@@ -1,6 +1,8 @@
 package immersive_aircraft.client;
 
 import immersive_aircraft.Main;
+import net.minecraftforge.fml.relauncher.Side;
+import net.minecraftforge.fml.relauncher.SideOnly;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.settings.GameSettings;
 import net.minecraft.client.settings.KeyBinding;
@@ -14,6 +16,7 @@ import java.util.List;
  * upstream KeyBindings.java (translated from GLFW to LWJGL2), and the
  * vanilla-key fallback semantics of FallbackKeyMapping are preserved.
  */
+@SideOnly(Side.CLIENT)
 public class KeyBindings {
     private static final String CATEGORY = "itemGroup.immersive_aircraft.immersive_aircraft_tab";
 

@@ -748,18 +748,7 @@ public abstract class VehicleEntity extends Entity {
         // Controls
         Entity pilot = getControllingPassenger();
         if (world.isRemote && pilot instanceof EntityPlayer && ((EntityPlayer) pilot).isUser()) {
-            setInputs(
-                    immersive_aircraft.client.MouseFlight.yawInput(this,
-                            immersive_aircraft.client.AircraftInput.axis(
-                                    immersive_aircraft.client.KeyBindings.left,
-                                    immersive_aircraft.client.KeyBindings.right)),
-                    immersive_aircraft.client.AircraftInput.axis(
-                            useAirplaneControls() ? immersive_aircraft.client.KeyBindings.throttleUp : immersive_aircraft.client.KeyBindings.up,
-                            useAirplaneControls() ? immersive_aircraft.client.KeyBindings.throttleDown : immersive_aircraft.client.KeyBindings.down),
-                    immersive_aircraft.client.MouseFlight.pitchInput(this,
-                            immersive_aircraft.client.AircraftInput.axis(
-                                    useAirplaneControls() ? immersive_aircraft.client.KeyBindings.push : immersive_aircraft.client.KeyBindings.forward,
-                                    useAirplaneControls() ? immersive_aircraft.client.KeyBindings.pull : immersive_aircraft.client.KeyBindings.backward)));
+            immersive_aircraft.client.VehicleClientInput.applyControls(this);
 
             localPilotInput = new PilotInput(movementX, movementY, movementZ);
             if (lastSentPilotInput == null || !localPilotInput.equals(lastSentPilotInput)
@@ -825,7 +814,7 @@ public abstract class VehicleEntity extends Entity {
 
         if (adaptPlayerRotation && !(world.isRemote && passenger instanceof EntityPlayer
                 && ((EntityPlayer) passenger).isUser()
-                && immersive_aircraft.client.MouseFlight.isEnabled(this))) {
+                && immersive_aircraft.client.VehicleClientInput.isMouseFlightEnabled(this))) {
             passenger.rotationYaw += rotationYaw - prevRotationYaw;
             if (passenger instanceof EntityLivingBase) {
                 ((EntityLivingBase) passenger).rotationYawHead += rotationYaw - prevRotationYaw;
@@ -907,7 +896,7 @@ public abstract class VehicleEntity extends Entity {
         if (bodyYaw != 0.0f) return;
 
         if (world.isRemote && entity instanceof EntityPlayer && ((EntityPlayer) entity).isUser()
-                && immersive_aircraft.client.MouseFlight.isPiloting(this)) {
+                && immersive_aircraft.client.VehicleClientInput.isMouseFlightPiloting(this)) {
             float headYaw = MathHelper.clamp(MathHelper.wrapDegrees(entity.rotationYaw - rotationYaw), -85.0f, 85.0f);
             if (entity instanceof EntityLivingBase) {
                 ((EntityLivingBase) entity).rotationYawHead = rotationYaw + headYaw;
