@@ -50,7 +50,8 @@ jobs:
             data/immersive_aircraft/aircraft/biplane.json \
             assets/immersive_aircraft/recipes/biplane.json \
             assets/immersive_aircraft/lang/en_us.lang \
-            assets/immersive_aircraft/sounds.json; do
+            assets/immersive_aircraft/sounds.json \
+            pack.mcmeta; do
             unzip -l "$JAR" | grep -q " $f\$" || { echo "MISSING: $f"; exit 1; }
           done
       - name: Verify JUnit tests ran
