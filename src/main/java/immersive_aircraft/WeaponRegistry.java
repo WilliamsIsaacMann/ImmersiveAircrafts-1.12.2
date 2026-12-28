@@ -7,7 +7,6 @@ import immersive_aircraft.entity.misc.WeaponMount;
 import immersive_aircraft.entity.weapon.*;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
-import net.minecraftforge.fml.common.Loader;
 import net.minecraftforge.fml.common.registry.EntityRegistry;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -49,12 +48,11 @@ public final class WeaponRegistry {
     }
 
     /** Registers the projectile entities during preInit (call once, idempotent). */
-    public static void registerEntities(int startId) {
+    public static void registerEntities(Object mod, int startId) {
         if (entitiesRegistered) {
             return;
         }
         entitiesRegistered = true;
-        Object mod = Loader.instance().activeModContainer();
         EntityRegistry.registerModEntity(Main.locate("bullet"), BulletEntity.class,
                 "BulletEntity", startId, mod, 10, 10, true);
         EntityRegistry.registerModEntity(Main.locate("tiny_tnt"), TinyTNT.class,
