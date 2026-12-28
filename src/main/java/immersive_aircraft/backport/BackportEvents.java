@@ -11,11 +11,13 @@ import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.relauncher.Side;
+import net.minecraftforge.fml.relauncher.SideOnly;
 import org.lwjgl.opengl.GL11;
 
 /**
  * Client-side behaviour for the backported spyglass: FOV zoom and scope overlay.
  */
+@SideOnly(Side.CLIENT)
 public class BackportEvents {
     private static final ResourceLocation SPYGLASS_OVERLAY =
             new ResourceLocation(BackportMod.MODID, "textures/items/spyglass_overlay.png");

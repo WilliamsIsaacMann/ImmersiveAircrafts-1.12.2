@@ -86,7 +86,11 @@ public final class BackportMod {
         OreDictionary.registerOre("ingotNetherite", netheriteIngot);
         OreDictionary.registerOre("blockNetherite", netheriteBlock);
 
-        MinecraftForge.EVENT_BUS.register(new BackportEvents());
+        // BackportEvents references client-only classes (Minecraft, Gui, GL11);
+        // registering it on a dedicated server crashes FML preInit.
+        if (event.getSide().isClient()) {
+            MinecraftForge.EVENT_BUS.register(new BackportEvents());
+        }
     }
 
     public static void init(FMLInitializationEvent event) {
