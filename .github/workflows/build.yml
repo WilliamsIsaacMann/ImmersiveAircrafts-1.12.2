@@ -95,14 +95,15 @@ jobs:
         run: |
           set -e
           mkdir -p server/mods
-          FORGE_URL=https://maven.minecraftforge.net/net/minecraftforge/forge/1.12.2-14.23.5.2847/forge-1.12.2-14.23.5.2847-universal.jar
-          curl -fsSL "$FORGE_URL" -o "$HOME/forge-universal.jar"
-          (cd server && java -Xmx1G -jar "$HOME/forge-universal.jar" --installServer)
+          FORGE_URL=https://maven.minecraftforge.net/net/minecraftforge/forge/1.12.2-14.23.5.2847/forge-1.12.2-14.23.5.2847-installer.jar
+          curl -fsSL "$FORGE_URL" -o "$HOME/forge-installer.jar"
+          (cd server && java -Xmx1G -jar "$HOME/forge-installer.jar" --installServer)
+          ls -la server | head -20
           cp build/libs/immersive_aircraft-1.12.2-forge-1.7.0.jar server/mods/
           echo "eula=true" > server/eula.txt
           printf 'level-type=flat\nmax-tick-time=-1\n' > server/server.properties
           cd server
-          timeout 540s java -Dimmersive_aircraft.smokeTest=true -Xmx1G -jar "$HOME/forge-universal.jar" nogui > smoke.log 2>&1 || true
+          timeout 540s java -Dimmersive_aircraft.smokeTest=true -Xmx1G -jar forge-1.12.2-14.23.5.2847-universal.jar nogui > smoke.log 2>&1 || true
           echo "=== smoke log tail ==="
           tail -60 smoke.log
           echo "=== assertions ==="
