@@ -104,8 +104,10 @@ jobs:
           printf 'level-type=flat\nmax-tick-time=-1\n' > server/server.properties
           cd server
           timeout 540s java -Dimmersive_aircraft.smokeTest=true -Xmx1G -jar forge-1.12.2-14.23.5.2847-universal.jar nogui > smoke.log 2>&1 || true
+          echo "=== smoke log errors ==="
+          grep -n -B2 -A8 "Caused by\|Attempted to load\|ClassNotFound\|BIPLANE_SMOKE_TEST" smoke.log | head -80 || true
           echo "=== smoke log tail ==="
-          tail -60 smoke.log
+          tail -40 smoke.log
           echo "=== assertions ==="
           grep -q "BIPLANE_SMOKE_TEST: PASS" smoke.log
           ! grep -q "BIPLANE_SMOKE_TEST: FAIL" smoke.log
