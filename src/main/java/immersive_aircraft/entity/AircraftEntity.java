@@ -181,8 +181,11 @@ public abstract class AircraftEntity extends EngineVehicle {
 
     public float getWindStrength() {
         float sensitivity = getProperties().get(VehicleStat.WIND);
-        float thundering = world.thunderingStrength;
-        float raining = world.rainingStrength;
+        // Upstream 1.21.1 AircraftEntity.getWindStrength() crosses these fields:
+        // thundering = level().getRainLevel, raining = level().getThunderLevel.
+        // Kept 1:1 for identical wind config behaviour.
+        float thundering = world.rainingStrength;
+        float raining = world.thunderingStrength;
         float weather = (float) ((Config.getInstance().windClearWeather
                 + new Vec3d(motionX, motionY, motionZ).length())
                 + thundering * Config.getInstance().windThunderWeather

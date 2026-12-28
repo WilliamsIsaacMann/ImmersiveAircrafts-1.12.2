@@ -192,7 +192,11 @@ public class ClientMain extends ServerMain {
             Entity root = viewed.getLowestRidingEntity();
             if (root instanceof InventoryVehicleEntity
                     && ((InventoryVehicleEntity) root).isScoping(viewed instanceof EntityPlayer ? (EntityPlayer) viewed : null)) {
-                fov = Math.min(fov, 30.0f);
+                // Upstream AbstractClientPlayerMixin returns 0.05f for getFieldOfViewModifier(),
+                // a multiplier on the base FOV (70 * 0.05 = 3.5 degrees on 1.21.1).
+                // 1.12.2's FOVModifier event carries absolute degrees, so apply the same
+                // multiplier to the configured FOV, overriding other modifiers.
+                fov = Minecraft.getMinecraft().gameSettings.fovSetting * 0.05f;
             }
             lastFov = fov;
             event.setFOV(fov);

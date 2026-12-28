@@ -182,10 +182,16 @@ public class BBModelRenderer {
         GlStateManager.enableAlpha();
         GlStateManager.alphaFunc(516, 0.1f);
         GlStateManager.color(1.0f, 1.0f, 1.0f, 1.0f);
-        if (cube.enableCulling()) {
-            GlStateManager.enableCull();
-        } else {
-            GlStateManager.disableCull();
+        // 1.12.2 has no GlStateManager.isCullEnabled(); read the GL state and restore it
+        // so one cube's cull setting never leaks into subsequent renders.
+        boolean previousCull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
+        boolean wantedCull = cube.enableCulling();
+        if (wantedCull != previousCull) {
+            if (wantedCull) {
+                GlStateManager.enableCull();
+            } else {
+                GlStateManager.disableCull();
+            }
         }
 
         int colorR = Math.max(0, Math.min(255, (int) (red * 255.0f)));
@@ -196,30 +202,40 @@ public class BBModelRenderer {
         int lightV = light >>> 16;
         OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, lightU, lightV);
 
-        Tessellator tessellator = Tessellator.getInstance();
-        BufferBuilder buffer = tessellator.getBuffer();
-        for (BBFace face : cube.getFaces()) {
-            ResourceLocation texture = provider != null ? provider.getTexture(cube, face) : BANNER_BASE;
-            Minecraft.getMinecraft().getTextureManager().bindTexture(texture != null ? texture : BANNER_BASE);
-            buffer.begin(GL11.GL_QUADS, MODEL_FORMAT);
-            for (int i = 0; i < 4; i++) {
-                BBFace.BBVertex v = face.vertices[i];
-                float x = m[0] * v.x + m[4] * v.y + m[8] * v.z + m[12];
-                float y = m[1] * v.x + m[5] * v.y + m[9] * v.z + m[13];
-                float z = m[2] * v.x + m[6] * v.y + m[10] * v.z + m[14];
-                Vector3f n = normalMatrix.transform(v.nx, v.ny, v.nz, new Vector3f());
-                if (n.lengthSquared() > 1e-8f) {
-                    n.normalize();
+        try {
+            Tessellator tessellator = Tessellator.getInstance();
+            BufferBuilder buffer = tessellator.getBuffer();
+            for (BBFace face : cube.getFaces()) {
+                ResourceLocation texture = provider != null ? provider.getTexture(cube, face) : BANNER_BASE;
+                Minecraft.getMinecraft().getTextureManager().bindTexture(texture != null ? texture : BANNER_BASE);
+                buffer.begin(GL11.GL_QUADS, MODEL_FORMAT);
+                for (int i = 0; i < 4; i++) {
+                    BBFace.BBVertex v = face.vertices[i];
+                    float x = m[0] * v.x + m[4] * v.y + m[8] * v.z + m[12];
+                    float y = m[1] * v.x + m[5] * v.y + m[9] * v.z + m[13];
+                    float z = m[2] * v.x + m[6] * v.y + m[10] * v.z + m[14];
+                    Vector3f n = normalMatrix.transform(v.nx, v.ny, v.nz, new Vector3f());
+                    if (n.lengthSquared() > 1e-8f) {
+                        n.normalize();
+                    }
+                    // UVs are emitted verbatim: see class Javadoc on 1.12.2 V convention.
+                    buffer.pos(x, y, z)
+                            .tex(v.u, v.v)
+                            .lightmap(lightU, lightV)
+                            .color(colorR, colorG, colorB, colorA)
+                            .normal(n.x, n.y, n.z)
+                            .endVertex();
                 }
-                // UVs are emitted verbatim: see class Javadoc on 1.12.2 V convention.
-                buffer.pos(x, y, z)
-                        .tex(v.u, v.v)
-                        .lightmap(lightU, lightV)
-                        .color(colorR, colorG, colorB, colorA)
-                        .normal(n.x, n.y, n.z)
-                        .endVertex();
+                tessellator.draw();
             }
-            tessellator.draw();
+        } finally {
+            if (wantedCull != previousCull) {
+                if (previousCull) {
+                    GlStateManager.enableCull();
+                } else {
+                    GlStateManager.disableCull();
+                }
+            }
         }
     }
 
@@ -288,42 +304,51 @@ public class BBModelRenderer {
         GlStateManager.enableLighting();
         GlStateManager.enableAlpha();
         GlStateManager.alphaFunc(516, 0.1f);
-        GlStateManager.disableCull();
+        boolean previousCull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
+        if (previousCull) {
+            GlStateManager.disableCull();
+        }
         GlStateManager.color(1.0f, 1.0f, 1.0f, 1.0f);
 
         int light = FULL_LIGHT;
         OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, light & 0xFFFF, light >>> 16);
-        Tessellator tessellator = Tessellator.getInstance();
-        BufferBuilder buffer = tessellator.getBuffer();
-        for (BBFace face : cube.getFaces()) {
-            ResourceLocation texture = face.texture != null ? face.texture.location : BANNER_BASE;
-            Minecraft.getMinecraft().getTextureManager().bindTexture(texture);
-            buffer.begin(GL11.GL_QUADS, MODEL_FORMAT);
-            for (int i = 0; i < 4; i++) {
-                BBFace.BBVertex v = face.vertices[i];
-                float distance = Math.max(Math.max(Math.abs(v.x), Math.abs(v.y)), Math.abs(v.z));
-                double angle = (v.x + v.z + v.y * 0.25) * 4.0 + time * 4.0;
-                double scale = distanceScale * distance + baseScale;
-                float wx = (float) ((Math.cos(angle) + Math.cos(angle * 1.7)) * scale);
-                float wz = (float) ((Math.sin(angle) + Math.sin(angle * 1.7)) * scale);
-                float vx = v.x + wx;
-                float vy = v.y;
-                float vz = v.z + wz;
-                float x = m[0] * vx + m[4] * vy + m[8] * vz + m[12];
-                float y = m[1] * vx + m[5] * vy + m[9] * vz + m[13];
-                float z = m[2] * vx + m[6] * vy + m[10] * vz + m[14];
-                Vector3f n = normalMatrix.transform(v.nx, v.ny, v.nz, new Vector3f());
-                if (n.lengthSquared() > 1e-8f) {
-                    n.normalize();
+        try {
+            Tessellator tessellator = Tessellator.getInstance();
+            BufferBuilder buffer = tessellator.getBuffer();
+            for (BBFace face : cube.getFaces()) {
+                ResourceLocation texture = face.texture != null ? face.texture.location : BANNER_BASE;
+                Minecraft.getMinecraft().getTextureManager().bindTexture(texture);
+                buffer.begin(GL11.GL_QUADS, MODEL_FORMAT);
+                for (int i = 0; i < 4; i++) {
+                    BBFace.BBVertex v = face.vertices[i];
+                    float distance = Math.max(Math.max(Math.abs(v.x), Math.abs(v.y)), Math.abs(v.z));
+                    double angle = (v.x + v.z + v.y * 0.25) * 4.0 + time * 4.0;
+                    double scale = distanceScale * distance + baseScale;
+                    float wx = (float) ((Math.cos(angle) + Math.cos(angle * 1.7)) * scale);
+                    float wz = (float) ((Math.sin(angle) + Math.sin(angle * 1.7)) * scale);
+                    float vx = v.x + wx;
+                    float vy = v.y;
+                    float vz = v.z + wz;
+                    float x = m[0] * vx + m[4] * vy + m[8] * vz + m[12];
+                    float y = m[1] * vx + m[5] * vy + m[9] * vz + m[13];
+                    float z = m[2] * vx + m[6] * vy + m[10] * vz + m[14];
+                    Vector3f n = normalMatrix.transform(v.nx, v.ny, v.nz, new Vector3f());
+                    if (n.lengthSquared() > 1e-8f) {
+                        n.normalize();
+                    }
+                    buffer.pos(x, y, z)
+                            .tex(v.u, v.v)
+                            .lightmap(light & 0xFFFF, light >>> 16)
+                            .color((int) (red * 255), (int) (green * 255), (int) (blue * 255), (int) (alpha * 255))
+                            .normal(n.x, n.y, n.z)
+                            .endVertex();
                 }
-                buffer.pos(x, y, z)
-                        .tex(v.u, v.v)
-                        .lightmap(light & 0xFFFF, light >>> 16)
-                        .color((int) (red * 255), (int) (green * 255), (int) (blue * 255), (int) (alpha * 255))
-                        .normal(n.x, n.y, n.z)
-                        .endVertex();
+                tessellator.draw();
             }
-            tessellator.draw();
+        } finally {
+            if (previousCull) {
+                GlStateManager.enableCull();
+            }
         }
     }
 

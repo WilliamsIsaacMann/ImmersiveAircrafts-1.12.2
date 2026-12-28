@@ -97,7 +97,7 @@ public abstract class VehicleEntityRenderer<T extends VehicleEntity> extends Ren
         if (!entity.isInRangeToRenderDist(x * x + y * y + z * z)) {
             return false;
         }
-        AxisAlignedBB box = entity.getEntityBoundingBox().grow(getCullingBoundingBoxInflation());
+        AxisAlignedBB box = entity.getBoundingBoxForCulling().grow(getCullingBoundingBoxInflation());
         return camera.isBoundingBoxInFrustum(box);
     }
 

@@ -43,6 +43,7 @@ public class BBAnimationVariables {
         register("velocity_z");
         register("turret_yaw");
         register("turret_pitch");
+        register("turret_roll");
         register("turret_cooldown");
         register("balloon_pitch");
         register("balloon_roll");

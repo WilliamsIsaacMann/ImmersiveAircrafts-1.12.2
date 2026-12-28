@@ -19,7 +19,8 @@ import org.lwjgl.opengl.GL11;
 public class BackportEvents {
     private static final ResourceLocation SPYGLASS_OVERLAY =
             new ResourceLocation(BackportMod.MODID, "textures/items/spyglass_overlay.png");
-    private static final float SPYGLASS_FOV_FACTOR = 0.25F;
+    /** Matches vanilla 1.21.1 SpyglassItem.FOV_MULTIPLIER (0.1F). */
+    private static final float SPYGLASS_FOV_FACTOR = 0.10F;
 
     private static boolean scoped;
 

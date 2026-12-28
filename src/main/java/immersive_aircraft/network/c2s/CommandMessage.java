@@ -53,13 +53,14 @@ public class CommandMessage implements Message {
                 }
                 player.setJumping(false);
                 if (wasPilot) {
+                    vehicle.chill();
                     vehicle.motionX = fx;
                     vehicle.motionY = fy;
                     vehicle.motionZ = fz;
                     vehicle.velocityChanged = true;
                 }
             } else if (key == Key.BOOST) {
-                if (vehicle.getControllingPassenger() == player) {
+                if (vehicle.getControllingPassenger() == player && vehicle.canBoost()) {
                     vehicle.boost();
                 }
             }

@@ -56,9 +56,9 @@ public final class WeaponRegistry {
         entitiesRegistered = true;
         Object mod = Loader.instance().activeModContainer();
         EntityRegistry.registerModEntity(Main.locate("bullet"), BulletEntity.class,
-                "BulletEntity", startId, mod, 64, 1, true);
+                "BulletEntity", startId, mod, 10, 10, true);
         EntityRegistry.registerModEntity(Main.locate("tiny_tnt"), TinyTNT.class,
-                "TinyTNT", startId + 1, mod, 64, 1, true);
+                "TinyTNT", startId + 1, mod, 10, 10, true);
         LOGGER.info("[immersive_aircraft] registered BulletEntity ({}) and TinyTNT ({})", startId, startId + 1);
     }
 

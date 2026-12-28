@@ -2,18 +2,18 @@ package immersive_aircraft.entity.weapon;
 
 import immersive_aircraft.entity.VehicleEntity;
 import immersive_aircraft.entity.misc.WeaponMount;
+import immersive_aircraft.resources.bbmodel.BBAnimationVariables;
 import immersive_aircraft.util.math.Vector3f;
 import net.minecraft.entity.Entity;
 import net.minecraft.item.ItemStack;
 
 /**
  * 1.12.2 port of upstream entity/weapon/Weapon.java.
- * Animation variables (turret_yaw / turret_pitch / turret_roll plus the upstream
- * yaw / pitch / roll aliases) are published in {@link #ANIMATION_VARIABLES} for
- * the renderer to consume.
+ * Animation variables (yaw / pitch / roll and turret aliases) are published into
+ * {@link BBAnimationVariables}, the single source consumed by BBKeyframe expressions
+ * such as {@code -variable.yaw} in rotary_cannon.bbmodel and telescope.bbmodel.
  */
 public abstract class Weapon {
-    public static final java.util.Map<String, Float> ANIMATION_VARIABLES = new java.util.HashMap<>();
 
     private final VehicleEntity entity;
     private final ItemStack stack;
@@ -67,16 +67,15 @@ public abstract class Weapon {
     }
 
     protected static void setAnimationAngles(float pitchDegrees, float yawDegrees, float rollDegrees) {
-        ANIMATION_VARIABLES.put("pitch", pitchDegrees);
-        ANIMATION_VARIABLES.put("yaw", yawDegrees);
-        ANIMATION_VARIABLES.put("roll", rollDegrees);
-        ANIMATION_VARIABLES.put("turret_pitch", pitchDegrees);
-        ANIMATION_VARIABLES.put("turret_yaw", yawDegrees);
-        ANIMATION_VARIABLES.put("turret_roll", rollDegrees);
+        BBAnimationVariables.set("pitch", pitchDegrees);
+        BBAnimationVariables.set("yaw", yawDegrees);
+        BBAnimationVariables.set("roll", rollDegrees);
+        BBAnimationVariables.set("turret_pitch", pitchDegrees);
+        BBAnimationVariables.set("turret_yaw", yawDegrees);
+        BBAnimationVariables.set("turret_roll", rollDegrees);
     }
 
     public static float getAnimationVariable(String name) {
-        Float value = ANIMATION_VARIABLES.get(name);
-        return value == null ? 0.0f : value;
+        return BBAnimationVariables.get(name);
     }
 }

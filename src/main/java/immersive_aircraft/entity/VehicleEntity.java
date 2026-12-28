@@ -474,8 +474,8 @@ public abstract class VehicleEntity extends Entity {
             setDead();
 
             if (force && canExplodeOnCrash && Config.getInstance().enableCrashExplosion) {
-                world.createExplosion(this, ox, oy, oz, Config.getInstance().crashExplosionRadius,
-                        Config.getInstance().enableCrashFire);
+                world.newExplosion(this, ox, oy, oz, Config.getInstance().crashExplosionRadius,
+                        Config.getInstance().enableCrashFire, Config.getInstance().enableCrashBlockDestruction);
             }
 
             if (world.getGameRules().getBoolean("doEntityDrops") && Config.getInstance().enableDropsForNonPlayer) {
@@ -814,8 +814,11 @@ public abstract class VehicleEntity extends Entity {
         float py = passengerPosition.y();
         float pz = passengerPosition.z();
 
-        // Passenger attachment point (1.12.2 has no getVehicleAttachmentPoint).
-        py -= (float) (getMountedYOffset() + passenger.getYOffset());
+        // Passenger attachment point: upstream 1.21.1 uses
+        // passenger.getVehicleAttachmentPoint(this) = (0, 0.6, 0); 1.12.2 has no such
+        // API, and its vanilla mounted offset (getMountedYOffset() + getYOffset()) puts
+        // the seated player/camera 0.6 blocks too low. Add the same +0.6 offset here.
+        py += 0.6f - (float) (getMountedYOffset() + passenger.getYOffset());
 
         Vector4f worldPosition = transform.transform(new Vector4f(px, py, pz, 1.0f));
         passenger.setPosition(worldPosition.x, worldPosition.y, worldPosition.z);
@@ -1278,6 +1281,24 @@ public abstract class VehicleEntity extends Entity {
         List<AxisAlignedBB> shapes = new ArrayList<>(getAdditionalShapes());
         shapes.add(getEntityBoundingBox());
         return shapes;
+    }
+
+    /**
+     * 1.12.2 port of upstream getBoundingBoxForCulling(): union the entity box with
+     * every wing/tail shape so wide vehicles are never frustum-culled too early.
+     */
+    public AxisAlignedBB getBoundingBoxForCulling() {
+        AxisAlignedBB box = getEntityBoundingBox();
+        for (AxisAlignedBB shape : getAdditionalShapes()) {
+            box = new AxisAlignedBB(
+                    Math.min(box.minX, shape.minX),
+                    Math.min(box.minY, shape.minY),
+                    Math.min(box.minZ, shape.minZ),
+                    Math.max(box.maxX, shape.maxX),
+                    Math.max(box.maxY, shape.maxY),
+                    Math.max(box.maxZ, shape.maxZ));
+        }
+        return box;
     }
 
     public Vec3d getSpeedVector() {

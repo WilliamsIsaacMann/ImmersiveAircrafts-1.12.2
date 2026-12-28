@@ -1,16 +1,16 @@
 package immersive_aircraft;
 
+import immersive_aircraft.client.render.entity.renderer.utils.BBModelRenderer;
 import immersive_aircraft.entity.InventoryVehicleEntity;
 import immersive_aircraft.entity.weapon.Weapon;
-import immersive_aircraft.util.math.Matrix4f;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.BufferBuilder;
-import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
-import net.minecraft.client.renderer.Tessellator;
-import net.minecraft.client.renderer.texture.TextureManager;
+import immersive_aircraft.resources.BBModelLoader;
+import immersive_aircraft.resources.bbmodel.BBModel;
+import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.util.ResourceLocation;
-import org.lwjgl.opengl.GL11;
 
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.FloatBuffer;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -55,65 +55,62 @@ public final class WeaponRendererRegistry {
     }
 
     /**
-     * Default renderer: places a textured quad at the weapon's mount offset,
-     * rotated by the turret animation angles, using the bbmodel's entity texture.
+     * Default renderer: matches upstream SimpleWeaponRenderer + WeaponRenderer.render
+     * by applying the weapon mount transform and rendering the full BBModel with its
+     * animation variables (no flat quad fallback).
      */
     public static class SimpleWeaponRenderer implements WeaponRenderer {
-        public final ResourceLocation texture;
-        private final float size;
+        /** Model id in {@link BBModelLoader#MODELS} (e.g. {@code immersive_aircraft:rotary_cannon}). */
+        public final ResourceLocation modelId;
 
         public SimpleWeaponRenderer(String name) {
-            this(Main.locate("textures/entity/" + name + ".png"), 0.5f);
+            this(Main.locate(name));
         }
 
-        public SimpleWeaponRenderer(ResourceLocation texture) {
-            this(texture, 0.5f);
+        public SimpleWeaponRenderer(ResourceLocation id) {
+            this.modelId = normalizeModelId(id);
         }
 
-        public SimpleWeaponRenderer(ResourceLocation texture, float size) {
-            this.texture = texture;
-            this.size = size;
+        /** Kept for API compatibility; BBModel supplies its own geometry scale. */
+        public SimpleWeaponRenderer(ResourceLocation id, float unusedSize) {
+            this(id);
+        }
+
+        /** Maps "objects/&lt;name&gt;.bbmodel" to the MODELS key "&lt;name&gt;". */
+        private static ResourceLocation normalizeModelId(ResourceLocation id) {
+            String path = id.getPath();
+            if (path.startsWith("objects/") && path.endsWith(".bbmodel")) {
+                return new ResourceLocation(id.getNamespace(),
+                        path.substring("objects/".length(), path.length() - ".bbmodel".length()));
+            }
+            return id;
         }
 
         public ResourceLocation getModelId() {
-            return texture;
+            return modelId;
         }
 
         @Override
-        public void render(InventoryVehicleEntity vehicle, Weapon weapon, float time) {
-            Matrix4f mount = weapon.getMount().transform();
-            net.minecraft.client.renderer.GlStateManager.pushMatrix();
+        public void render(InventoryVehicleEntity vehicle, Weapon weapon, float partialTicks) {
+            BBModel model = BBModelLoader.MODELS.get(getModelId());
+            if (model == null || vehicle == null || vehicle.world == null) {
+                return;
+            }
+
+            // Same animation clock as VehicleEntityRenderer.renderLocal.
+            float time = (vehicle.world.getWorldTime() % 24000L + partialTicks) / 20.0f;
+            FloatBuffer matrix = ByteBuffer.allocateDirect(16 * 4)
+                    .order(ByteOrder.nativeOrder()).asFloatBuffer();
+            matrix.put(weapon.getMount().transform().get(new float[16]));
+            matrix.rewind();
+
+            GlStateManager.pushMatrix();
             try {
-                net.minecraft.client.renderer.GlStateManager.enableTexture2D();
-                net.minecraft.client.renderer.GlStateManager.color(1.0f, 1.0f, 1.0f, 1.0f);
-                net.minecraft.client.renderer.GlStateManager.translate(mount.m30, mount.m31, mount.m32);
-                float yaw = Weapon.getAnimationVariable("turret_yaw");
-                float pitch = Weapon.getAnimationVariable("turret_pitch");
-                float roll = Weapon.getAnimationVariable("turret_roll");
-                if (yaw != 0.0f) {
-                    net.minecraft.client.renderer.GlStateManager.rotate(yaw, 0.0f, 1.0f, 0.0f);
-                }
-                if (pitch != 0.0f) {
-                    net.minecraft.client.renderer.GlStateManager.rotate(pitch, 1.0f, 0.0f, 0.0f);
-                }
-                if (roll != 0.0f) {
-                    net.minecraft.client.renderer.GlStateManager.rotate(roll, 0.0f, 0.0f, 1.0f);
-                }
-
-                TextureManager textureManager = Minecraft.getMinecraft().getTextureManager();
-                textureManager.bindTexture(texture);
-
-                float h = size * 0.5f;
-                Tessellator tessellator = Tessellator.getInstance();
-                BufferBuilder buffer = tessellator.getBuffer();
-                buffer.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX);
-                buffer.pos(-h, -h, 0.0).tex(0.0, 1.0).endVertex();
-                buffer.pos(h, -h, 0.0).tex(1.0, 1.0).endVertex();
-                buffer.pos(h, h, 0.0).tex(1.0, 0.0).endVertex();
-                buffer.pos(-h, h, 0.0).tex(0.0, 0.0).endVertex();
-                tessellator.draw();
+                GlStateManager.multMatrix(matrix);
+                weapon.setAnimationVariables(vehicle, time);
+                BBModelRenderer.renderModel(model, vehicle, time, null, 1.0f, 1.0f, 1.0f, 1.0f);
             } finally {
-                net.minecraft.client.renderer.GlStateManager.popMatrix();
+                GlStateManager.popMatrix();
             }
         }
     }
