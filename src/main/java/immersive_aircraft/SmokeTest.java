@@ -1,5 +1,6 @@
 package immersive_aircraft;
 
+import immersive_aircraft.backport.BackportMod;
 import immersive_aircraft.data.VehicleDataLoader;
 import immersive_aircraft.entity.misc.VehicleData;
 import immersive_aircraft.entity.BiplaneEntity;
@@ -10,6 +11,7 @@ import net.minecraft.item.crafting.IRecipe;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.World;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 import net.minecraftforge.fml.common.registry.ForgeRegistries;
@@ -44,7 +46,7 @@ public final class SmokeTest {
         if (event.phase != TickEvent.Phase.END) {
             return;
         }
-        MinecraftServer server = MinecraftServer.getServer();
+        MinecraftServer server = FMLCommonHandler.instance().getMinecraftServerInstance();
         if (server == null) {
             return;
         }
@@ -101,7 +103,7 @@ public final class SmokeTest {
             }
         }
         if (FurnaceRecipes.instance().getSmeltingResult(
-                new ItemStack(backport.BackportMod.rawCopper)).isEmpty()) {
+                new ItemStack(BackportMod.rawCopper)).isEmpty()) {
             fail("raw_copper smelting missing");
             return;
         }
@@ -128,7 +130,7 @@ public final class SmokeTest {
 
     private void fail(String reason) {
         LOGGER.error("BIPLANE_SMOKE_TEST: FAIL reason={}", reason);
-        MinecraftServer s = MinecraftServer.getServer();
+        MinecraftServer s = FMLCommonHandler.instance().getMinecraftServerInstance();
         if (s != null) {
             s.initiateShutdown();
         }
