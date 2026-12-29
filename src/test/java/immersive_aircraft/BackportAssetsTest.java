@@ -52,7 +52,8 @@ public class BackportAssetsTest {
             JsonObject blockModel = json("models/block/" + name + ".json");
             JsonObject textures = blockModel.getAsJsonObject("textures");
             assertNotNull(textures, "block model textures for " + name);
-            for (JsonElement tex : textures.asMap().values()) {
+            for (java.util.Map.Entry<String, JsonElement> entry : textures.entrySet()) {
+                JsonElement tex = entry.getValue();
                 String path = tex.getAsString();
                 assertTrue(path.startsWith("immersive_aircraft:"), "owned texture: " + path);
                 String png = "/assets/" + path.replace(':', '/') + ".png";
@@ -96,7 +97,7 @@ public class BackportAssetsTest {
                     assertEquals(15, object.get("data").getAsInt(), "white carpet metadata in " + recipe);
                 }
             }
-            for (JsonElement child : object.asMap().values()) {
+            for (JsonElement child : object) {
                 walk(child, recipe);
             }
         } else if (element.isJsonArray()) {
