@@ -56,7 +56,7 @@ public class BackportAssetsTest {
                 JsonElement tex = entry.getValue();
                 String path = tex.getAsString();
                 assertTrue(path.startsWith("immersive_aircraft:"), "owned texture: " + path);
-                String png = "/assets/" + path.replace(':', '/') + ".png";
+                String png = "/assets/" + path.replace(':', '/').replaceFirst("/", "/textures/") + ".png";
                 try (InputStream in = BackportAssetsTest.class.getResourceAsStream(png)) {
                     assertNotNull(in, "missing block texture " + png + " referenced by " + name);
                 }
