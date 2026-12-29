@@ -7,19 +7,24 @@
   ],
   "key": {
     "C": {
-      "item": "minecraft:slime_ball"
+      "item": "minecraft:slime_ball",
+      "data": 0
     },
     "R": {
-      "item": "minecraft:brick"
+      "item": "minecraft:brick",
+      "data": 0
     },
     "N": {
-      "item": "minecraft:gold_ingot"
+      "item": "minecraft:gold_ingot",
+      "data": 0
     },
     "E": {
-      "item": "immersive_aircraft:engine"
+      "item": "immersive_aircraft:engine",
+      "data": 0
     }
   },
   "result": {
-    "item": "immersive_aircraft:eco_engine"
+    "item": "immersive_aircraft:eco_engine",
+    "data": 0
   }
 }

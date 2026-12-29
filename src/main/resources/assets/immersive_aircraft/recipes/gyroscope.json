@@ -7,13 +7,16 @@
   ],
   "key": {
     "C": {
-      "item": "minecraft:compass"
+      "item": "minecraft:compass",
+      "data": 0
     },
     "R": {
-      "item": "minecraft:comparator"
+      "item": "minecraft:comparator",
+      "data": 0
     }
   },
   "result": {
-    "item": "immersive_aircraft:gyroscope"
+    "item": "immersive_aircraft:gyroscope",
+    "data": 0
   }
 }

@@ -7,13 +7,16 @@
   ],
   "key": {
     "C": {
-      "item": "immersive_aircraft:copper_ingot"
+      "item": "immersive_aircraft:copper_ingot",
+      "data": 0
     },
     "I": {
-      "item": "minecraft:iron_ingot"
+      "item": "minecraft:iron_ingot",
+      "data": 0
     }
   },
   "result": {
-    "item": "immersive_aircraft:sturdy_pipes"
+    "item": "immersive_aircraft:sturdy_pipes",
+    "data": 0
   }
 }

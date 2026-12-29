@@ -7,13 +7,16 @@
   ],
   "key": {
     "C": {
-      "item": "minecraft:coal"
+      "item": "minecraft:coal",
+      "data": 0
     },
     "I": {
-      "item": "minecraft:iron_ingot"
+      "item": "minecraft:iron_ingot",
+      "data": 0
     }
   },
   "result": {
-    "item": "immersive_aircraft:improved_landing_gear"
+    "item": "immersive_aircraft:improved_landing_gear",
+    "data": 0
   }
 }

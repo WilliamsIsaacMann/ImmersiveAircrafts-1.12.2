@@ -1,5 +1,14 @@
 {
   "type": "minecraft:crafting_shapeless",
-  "ingredients": [ { "item": "immersive_aircraft:copper_ore" } ],
-  "result": { "item": "immersive_aircraft:raw_copper", "count": 1 }
+  "ingredients": [
+    {
+      "item": "immersive_aircraft:copper_ore",
+      "data": 0
+    }
+  ],
+  "result": {
+    "item": "immersive_aircraft:raw_copper",
+    "count": 1,
+    "data": 0
+  }
 }

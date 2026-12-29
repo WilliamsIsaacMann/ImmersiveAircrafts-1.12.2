@@ -7,13 +7,16 @@
   ],
   "key": {
     "T": {
-      "item": "immersive_aircraft:spyglass"
+      "item": "immersive_aircraft:spyglass",
+      "data": 0
     },
     "C": {
-      "item": "immersive_aircraft:copper_ingot"
+      "item": "immersive_aircraft:copper_ingot",
+      "data": 0
     }
   },
   "result": {
-    "item": "immersive_aircraft:telescope"
+    "item": "immersive_aircraft:telescope",
+    "data": 0
   }
 }

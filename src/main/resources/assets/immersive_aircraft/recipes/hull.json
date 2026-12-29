@@ -11,10 +11,12 @@
       "ore": "logWood"
     },
     "I": {
-      "item": "minecraft:iron_ingot"
+      "item": "minecraft:iron_ingot",
+      "data": 0
     }
   },
   "result": {
-    "item": "immersive_aircraft:hull"
+    "item": "immersive_aircraft:hull",
+    "data": 0
   }
 }

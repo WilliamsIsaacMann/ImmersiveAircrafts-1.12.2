@@ -7,22 +7,28 @@
   ],
   "key": {
     "C": {
-      "item": "minecraft:magma_cream"
+      "item": "minecraft:magma_cream",
+      "data": 0
     },
     "B": {
-      "item": "minecraft:blaze_rod"
+      "item": "minecraft:blaze_rod",
+      "data": 0
     },
     "R": {
-      "item": "minecraft:nether_brick"
+      "item": "minecraft:nether_brick",
+      "data": 0
     },
     "N": {
-      "item": "immersive_aircraft:netherite_ingot"
+      "item": "immersive_aircraft:netherite_ingot",
+      "data": 0
     },
     "E": {
-      "item": "immersive_aircraft:engine"
+      "item": "immersive_aircraft:engine",
+      "data": 0
     }
   },
   "result": {
-    "item": "immersive_aircraft:nether_engine"
+    "item": "immersive_aircraft:nether_engine",
+    "data": 0
   }
 }

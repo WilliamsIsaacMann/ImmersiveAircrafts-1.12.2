@@ -7,16 +7,20 @@
   ],
   "key": {
     "D": {
-      "item": "minecraft:dispenser"
+      "item": "minecraft:dispenser",
+      "data": 0
     },
     "G": {
-      "item": "immersive_aircraft:industrial_gears"
+      "item": "immersive_aircraft:industrial_gears",
+      "data": 0
     },
     "C": {
-      "item": "immersive_aircraft:copper_ingot"
+      "item": "immersive_aircraft:copper_ingot",
+      "data": 0
     }
   },
   "result": {
-    "item": "immersive_aircraft:rotary_cannon"
+    "item": "immersive_aircraft:rotary_cannon",
+    "data": 0
   }
 }

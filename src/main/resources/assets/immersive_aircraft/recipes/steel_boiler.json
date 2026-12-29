@@ -7,16 +7,20 @@
   ],
   "key": {
     "C": {
-      "item": "minecraft:iron_ingot"
+      "item": "minecraft:iron_ingot",
+      "data": 0
     },
     "F": {
-      "item": "immersive_aircraft:blast_furnace"
+      "item": "immersive_aircraft:blast_furnace",
+      "data": 0
     },
     "B": {
-      "item": "immersive_aircraft:boiler"
+      "item": "immersive_aircraft:boiler",
+      "data": 0
     }
   },
   "result": {
-    "item": "immersive_aircraft:steel_boiler"
+    "item": "immersive_aircraft:steel_boiler",
+    "data": 0
   }
 }

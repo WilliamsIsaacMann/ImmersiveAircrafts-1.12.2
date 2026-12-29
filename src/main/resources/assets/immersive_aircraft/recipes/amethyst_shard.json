@@ -6,11 +6,18 @@
     " P "
   ],
   "key": {
-    "P": { "item": "minecraft:prismarine_shard" },
-    "Q": { "item": "minecraft:quartz" }
+    "P": {
+      "item": "minecraft:prismarine_shard",
+      "data": 0
+    },
+    "Q": {
+      "item": "minecraft:quartz",
+      "data": 0
+    }
   },
   "result": {
     "item": "immersive_aircraft:amethyst_shard",
-    "count": 4
+    "count": 4,
+    "data": 0
   }
 }

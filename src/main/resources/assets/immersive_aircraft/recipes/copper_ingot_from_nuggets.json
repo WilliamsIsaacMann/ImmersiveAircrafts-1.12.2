@@ -1,6 +1,18 @@
 {
   "type": "minecraft:crafting_shaped",
-  "pattern": ["###", "###", "###"],
-  "key": { "#": { "item": "immersive_aircraft:copper_nugget" } },
-  "result": { "item": "immersive_aircraft:copper_ingot" }
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "key": {
+    "#": {
+      "item": "immersive_aircraft:copper_nugget",
+      "data": 0
+    }
+  },
+  "result": {
+    "item": "immersive_aircraft:copper_ingot",
+    "data": 0
+  }
 }

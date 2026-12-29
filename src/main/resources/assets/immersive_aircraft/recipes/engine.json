@@ -7,19 +7,24 @@
   ],
   "key": {
     "F": {
-      "item": "immersive_aircraft:blast_furnace"
+      "item": "immersive_aircraft:blast_furnace",
+      "data": 0
     },
     "C": {
-      "item": "minecraft:cobblestone"
+      "item": "minecraft:cobblestone",
+      "data": 0
     },
     "I": {
-      "item": "immersive_aircraft:boiler"
+      "item": "immersive_aircraft:boiler",
+      "data": 0
     },
     "P": {
-      "item": "minecraft:piston"
+      "item": "minecraft:piston",
+      "data": 0
     }
   },
   "result": {
-    "item": "immersive_aircraft:engine"
+    "item": "immersive_aircraft:engine",
+    "data": 0
   }
 }

@@ -1,14 +1,41 @@
 {
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
-    { "item": "immersive_aircraft:netherite_scrap" },
-    { "item": "immersive_aircraft:netherite_scrap" },
-    { "item": "immersive_aircraft:netherite_scrap" },
-    { "item": "immersive_aircraft:netherite_scrap" },
-    { "item": "minecraft:gold_ingot" },
-    { "item": "minecraft:gold_ingot" },
-    { "item": "minecraft:gold_ingot" },
-    { "item": "minecraft:gold_ingot" }
+    {
+      "item": "immersive_aircraft:netherite_scrap",
+      "data": 0
+    },
+    {
+      "item": "immersive_aircraft:netherite_scrap",
+      "data": 0
+    },
+    {
+      "item": "immersive_aircraft:netherite_scrap",
+      "data": 0
+    },
+    {
+      "item": "immersive_aircraft:netherite_scrap",
+      "data": 0
+    },
+    {
+      "item": "minecraft:gold_ingot",
+      "data": 0
+    },
+    {
+      "item": "minecraft:gold_ingot",
+      "data": 0
+    },
+    {
+      "item": "minecraft:gold_ingot",
+      "data": 0
+    },
+    {
+      "item": "minecraft:gold_ingot",
+      "data": 0
+    }
   ],
-  "result": { "item": "immersive_aircraft:netherite_ingot" }
+  "result": {
+    "item": "immersive_aircraft:netherite_ingot",
+    "data": 0
+  }
 }

@@ -7,28 +7,36 @@
   ],
   "key": {
     "S": {
-      "item": "minecraft:note_block"
+      "item": "minecraft:noteblock",
+      "data": 0
     },
     "G": {
-      "item": "immersive_aircraft:gyroscope"
+      "item": "immersive_aircraft:gyroscope",
+      "data": 0
     },
     "I": {
-      "item": "minecraft:gold_ingot"
+      "item": "minecraft:gold_ingot",
+      "data": 0
     },
     "L": {
-      "item": "minecraft:redstone_lamp"
+      "item": "minecraft:redstone_lamp",
+      "data": 0
     },
     "N": {
-      "item": "minecraft:gold_nugget"
+      "item": "minecraft:gold_nugget",
+      "data": 0
     },
     "P": {
-      "item": "minecraft:glass_pane"
+      "item": "minecraft:glass_pane",
+      "data": 0
     },
     "V": {
-      "item": "minecraft:lever"
+      "item": "minecraft:lever",
+      "data": 0
     }
   },
   "result": {
-    "item": "immersive_aircraft:gyroscope_hud"
+    "item": "immersive_aircraft:gyroscope_hud",
+    "data": 0
   }
 }

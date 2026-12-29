@@ -7,13 +7,16 @@
   ],
   "key": {
     "C": {
-      "item": "immersive_aircraft:copper_ingot"
+      "item": "immersive_aircraft:copper_ingot",
+      "data": 0
     },
     "P": {
-      "item": "immersive_aircraft:propeller"
+      "item": "immersive_aircraft:propeller",
+      "data": 0
     }
   },
   "result": {
-    "item": "immersive_aircraft:enhanced_propeller"
+    "item": "immersive_aircraft:enhanced_propeller",
+    "data": 0
   }
 }

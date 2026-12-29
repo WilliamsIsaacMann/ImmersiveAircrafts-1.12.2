@@ -7,13 +7,16 @@
   ],
   "key": {
     "S": {
-      "item": "minecraft:string"
+      "item": "minecraft:string",
+      "data": 0
     },
     "C": {
-      "item": "minecraft:white_carpet"
+      "item": "minecraft:carpet",
+      "data": 15
     }
   },
   "result": {
-    "item": "immersive_aircraft:sail"
+    "item": "immersive_aircraft:sail",
+    "data": 0
   }
 }

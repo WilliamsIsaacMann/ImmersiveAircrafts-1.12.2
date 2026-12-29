@@ -1,10 +1,26 @@
 {
   "type": "minecraft:crafting_shaped",
-  "pattern": ["OBO", "BMB", "OBO"],
+  "pattern": [
+    "OBO",
+    "BMB",
+    "OBO"
+  ],
   "key": {
-    "O": { "item": "minecraft:obsidian" },
-    "B": { "item": "minecraft:blaze_rod" },
-    "M": { "item": "minecraft:magma_cream" }
+    "O": {
+      "item": "minecraft:obsidian",
+      "data": 0
+    },
+    "B": {
+      "item": "minecraft:blaze_rod",
+      "data": 0
+    },
+    "M": {
+      "item": "minecraft:magma_cream",
+      "data": 0
+    }
   },
-  "result": { "item": "immersive_aircraft:ancient_debris" }
+  "result": {
+    "item": "immersive_aircraft:ancient_debris",
+    "data": 0
+  }
 }

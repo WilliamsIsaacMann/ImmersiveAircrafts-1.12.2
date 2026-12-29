@@ -7,13 +7,16 @@
   ],
   "key": {
     "T": {
-      "item": "minecraft:tnt"
+      "item": "minecraft:tnt",
+      "data": 0
     },
     "I": {
-      "item": "minecraft:iron_ingot"
+      "item": "minecraft:iron_ingot",
+      "data": 0
     }
   },
   "result": {
-    "item": "immersive_aircraft:bomb_bay"
+    "item": "immersive_aircraft:bomb_bay",
+    "data": 0
   }
 }

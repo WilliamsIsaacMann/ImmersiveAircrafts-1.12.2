@@ -164,6 +164,11 @@ public class BBModelRenderer {
                                    float red, float green, float blue, float alpha,
                                    TextureProvider provider) {
         FloatBuffer matrixBuffer = MATRIX_BUFFER.get();
+        // LWJGL2 glGetFloat leaves the buffer position at 16 after writing; the
+        // ThreadLocal buffer must be cleared before every query or the next
+        // render throws "Number of remaining buffer elements is 0, must be at
+        // least 16" in BufferChecks.checkBuffer.
+        matrixBuffer.clear();
         GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, matrixBuffer);
         matrixBuffer.rewind();
         float[] m = new float[16];
@@ -289,6 +294,11 @@ public class BBModelRenderer {
                                         float red, float green, float blue, float alpha,
                                         float distanceScale, float baseScale) {
         FloatBuffer matrixBuffer = MATRIX_BUFFER.get();
+        // LWJGL2 glGetFloat leaves the buffer position at 16 after writing; the
+        // ThreadLocal buffer must be cleared before every query or the next
+        // render throws "Number of remaining buffer elements is 0, must be at
+        // least 16" in BufferChecks.checkBuffer.
+        matrixBuffer.clear();
         GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, matrixBuffer);
         matrixBuffer.rewind();
         float[] m = new float[16];

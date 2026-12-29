@@ -1,5 +1,14 @@
 {
   "type": "minecraft:crafting_shapeless",
-  "ingredients": [ { "item": "immersive_aircraft:amethyst_block" } ],
-  "result": { "item": "immersive_aircraft:amethyst_shard", "count": 4 }
+  "ingredients": [
+    {
+      "item": "immersive_aircraft:amethyst_block",
+      "data": 0
+    }
+  ],
+  "result": {
+    "item": "immersive_aircraft:amethyst_shard",
+    "count": 4,
+    "data": 0
+  }
 }
