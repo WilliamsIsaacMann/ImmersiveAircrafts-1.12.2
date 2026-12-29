@@ -21,10 +21,11 @@ import static org.junit.jupiter.api.Assertions.*;
  * item names plus the mandatory {@code data} field for Forge's
  * {@code CraftingHelper.getItemStackBasic}.
  *
- * <p>Also guards the LWJGL2 {@code glGetFloat} ThreadLocal buffer fix in
- * {@code BBModelRenderer}: without {@code clear()} the buffer position ends at
- * 16 and the next cube render throws {@code IllegalArgumentException: Number
- * of remaining buffer elements is 0, must be at least 16}.</p>
+ * <p>Also guards the canonical 1.12.2 rendering and sound conventions:
+ * {@code BBModelRenderer} emits local coordinates (no manual
+ * {@code GL_MODELVIEW_MATRIX} multiplication), and {@code Sounds} static
+ * events registered once via {@code SoundRegistration} match
+ * {@code sounds.json} and the packaged OGG files.</p>
  */
 public class BackportAssetsTest {
     private static final String ASSETS = "/assets/immersive_aircraft/";
@@ -110,22 +111,52 @@ public class BackportAssetsTest {
     }
 
     @Test
-    public void bbModelRendererClearsMatrixBufferBeforeGlGetFloat() throws Exception {
+    public void bbModelRendererUsesLocalVertexCoordinates() throws Exception {
         java.nio.file.Path path = java.nio.file.Paths.get(
                 "src/main/java/immersive_aircraft/client/render/entity/renderer/utils/BBModelRenderer.java");
         String source = new String(java.nio.file.Files.readAllBytes(path), StandardCharsets.UTF_8);
-        int calls = 0;
-        String[] lines = source.split("\\R");
-        for (int i = 0; i < lines.length; i++) {
-            if (lines[i].contains("GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, matrixBuffer)")) {
-                calls++;
-                boolean cleared = false;
-                for (int j = Math.max(0, i - 8); j < i; j++) {
-                    if (lines[j].contains("matrixBuffer.clear()")) cleared = true;
+        assertFalse(source.contains("GL11.GL_MODELVIEW_MATRIX"),
+                "1.12.2 BufferBuilder.pos applies GL_MODELVIEW_MATRIX itself; manual transform double-transforms");
+        assertFalse(source.contains("GL11.glGetFloat"), "no LWJGL2 matrix queries needed");
+        assertTrue(source.contains("buffer.pos(v.x, v.y, v.z)"), "renderFaces must emit local coordinates");
+        assertTrue(source.contains("buffer.pos(v.x + wx, v.y, v.z + wz)"),
+                "renderSailObject must emit local coordinates");
+    }
+
+    @Test
+    public void soundEventsMatchSoundsJsonAndOggFiles() throws Exception {
+        JsonObject soundsJson = json("sounds.json");
+        List<String> names = Arrays.asList(
+                "engine_start", "engine_start_bamboo_hopper", "engine_start_warship",
+                "warship", "propeller", "propeller_bamboo_hopper", "propeller_small",
+                "propeller_tiny", "woosh", "repair", "cannon");
+        assertEquals(11, soundsJson.entrySet().size(), "sounds.json key count");
+        for (String name : names) {
+            JsonObject entry = soundsJson.getAsJsonObject(name);
+            assertNotNull(entry, "sounds.json missing key " + name);
+            JsonElement soundList = entry.get("sounds");
+            assertTrue(soundList.isJsonArray() && soundList.getAsJsonArray().size() > 0,
+                    "sounds.json empty sound list for " + name);
+            for (JsonElement sound : soundList.getAsJsonArray()) {
+                String ogg;
+                if (sound.isJsonPrimitive()) {
+                    ogg = sound.getAsString();
+                } else {
+                    ogg = sound.getAsJsonObject().get("name").getAsString();
                 }
-                assertTrue(cleared, "MATRIX_BUFFER must be cleared before glGetFloat at line " + (i + 1));
+                assertTrue(ogg.startsWith("immersive_aircraft:"), "owned sound: " + ogg);
+                String oggPath = "/assets/" + ogg.replace(':', '/') + ".ogg";
+                try (InputStream in = BackportAssetsTest.class.getResourceAsStream(oggPath)) {
+                    assertNotNull(in, "missing sound file " + oggPath + " for " + name);
+                }
             }
         }
-        assertEquals(2, calls, "expected both glGetFloat sites in BBModelRenderer");
+        String soundsSource = new String(java.nio.file.Files.readAllBytes(
+                java.nio.file.Paths.get("src/main/java/immersive_aircraft/Sounds.java")), StandardCharsets.UTF_8);
+        assertFalse(soundsSource.contains("Supplier"), "Sounds must hold static final SoundEvents, not lazy suppliers");
+        String regSource = new String(java.nio.file.Files.readAllBytes(
+                java.nio.file.Paths.get("src/main/java/immersive_aircraft/SoundRegistration.java")), StandardCharsets.UTF_8);
+        assertTrue(regSource.contains("@Mod.EventBusSubscriber"), "use 1.12.2 RegistryEvent sound registration");
+        assertTrue(regSource.contains("RegistryEvent.Register<SoundEvent>"), "register on Forge's sound registry event");
     }
 }

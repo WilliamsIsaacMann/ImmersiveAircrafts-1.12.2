@@ -4,7 +4,6 @@ import immersive_aircraft.entity.VehicleEntity;
 import immersive_aircraft.resources.bbmodel.*;
 import immersive_aircraft.util.Utils;
 import immersive_aircraft.util.math.Axis;
-import immersive_aircraft.util.math.Matrix3f;
 import immersive_aircraft.util.math.Quaternionf;
 import immersive_aircraft.util.math.Vector3f;
 import net.minecraft.client.Minecraft;
@@ -20,7 +19,6 @@ import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.BlockPos;
 import org.lwjgl.opengl.GL11;
 
-import java.nio.FloatBuffer;
 import java.util.List;
 
 /**
@@ -31,6 +29,14 @@ import java.util.List;
  * position, texture UV, lightmap UV (short), per-vertex RGBA colour and normal,
  * which is the fixed-function equivalent of
  * {@code RenderType.entityCutout(texture)}.</p>
+ *
+ * <p><b>Coordinate space:</b> {@link BufferBuilder#pos(double, double, double)}
+ * takes LOCAL coordinates and the active GL modelview matrix transforms them
+ * (and normals) automatically. Unlike modern {@code VertexConsumer.addVertex},
+ * which receives view-space positions from {@code PoseStack#last().pose()},
+ * 1.12.2 must NOT pre-transform vertices by GL_MODELVIEW_MATRIX — doing so
+ * applies the entity/camera transform twice and renders the model somewhere
+ * completely wrong.</p>
  *
  * <p><b>Texture V convention:</b> Blockbench/BBModel UVs are top-down (v=0 is
  * the top of the PNG). 1.12.2 Minecraft uploads PNG rows top-first via
@@ -70,9 +76,6 @@ public class BBModelRenderer {
 
     public static final TextureProvider DEFAULT_TEXTURE_PROVIDER = (container, face) ->
             face.texture != null ? face.texture.location : BANNER_BASE;
-
-    private static final ThreadLocal<FloatBuffer> MATRIX_BUFFER = ThreadLocal.withInitial(() ->
-            java.nio.ByteBuffer.allocateDirect(16 * 4).order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer());
 
     public static <T extends VehicleEntity> void renderModel(BBModel model,
                                                              T entity, float time,
@@ -163,24 +166,6 @@ public class BBModelRenderer {
     public static void renderFaces(BBFaceContainer cube, int light,
                                    float red, float green, float blue, float alpha,
                                    TextureProvider provider) {
-        FloatBuffer matrixBuffer = MATRIX_BUFFER.get();
-        // LWJGL2 glGetFloat leaves the buffer position at 16 after writing; the
-        // ThreadLocal buffer must be cleared before every query or the next
-        // render throws "Number of remaining buffer elements is 0, must be at
-        // least 16" in BufferChecks.checkBuffer.
-        matrixBuffer.clear();
-        GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, matrixBuffer);
-        matrixBuffer.rewind();
-        float[] m = new float[16];
-        matrixBuffer.get(m);
-
-        // Upper-left 3x3 of the column-major modelview matrix for normals.
-        Matrix3f normalMatrix = new Matrix3f().set(new float[]{
-                m[0], m[1], m[2],
-                m[4], m[5], m[6],
-                m[8], m[9], m[10]
-        });
-
         GlStateManager.setActiveTexture(OpenGlHelper.defaultTexUnit);
         GlStateManager.enableTexture2D();
         GlStateManager.enableLighting();
@@ -216,19 +201,13 @@ public class BBModelRenderer {
                 buffer.begin(GL11.GL_QUADS, MODEL_FORMAT);
                 for (int i = 0; i < 4; i++) {
                     BBFace.BBVertex v = face.vertices[i];
-                    float x = m[0] * v.x + m[4] * v.y + m[8] * v.z + m[12];
-                    float y = m[1] * v.x + m[5] * v.y + m[9] * v.z + m[13];
-                    float z = m[2] * v.x + m[6] * v.y + m[10] * v.z + m[14];
-                    Vector3f n = normalMatrix.transform(v.nx, v.ny, v.nz, new Vector3f());
-                    if (n.lengthSquared() > 1e-8f) {
-                        n.normalize();
-                    }
+                    // Local coordinates/normals: GL applies the active modelview matrix.
                     // UVs are emitted verbatim: see class Javadoc on 1.12.2 V convention.
-                    buffer.pos(x, y, z)
+                    buffer.pos(v.x, v.y, v.z)
                             .tex(v.u, v.v)
                             .lightmap(lightU, lightV)
                             .color(colorR, colorG, colorB, colorA)
-                            .normal(n.x, n.y, n.z)
+                            .normal(v.nx, v.ny, v.nz)
                             .endVertex();
                 }
                 tessellator.draw();
@@ -293,22 +272,6 @@ public class BBModelRenderer {
     public static void renderSailObject(BBMesh cube, float time,
                                         float red, float green, float blue, float alpha,
                                         float distanceScale, float baseScale) {
-        FloatBuffer matrixBuffer = MATRIX_BUFFER.get();
-        // LWJGL2 glGetFloat leaves the buffer position at 16 after writing; the
-        // ThreadLocal buffer must be cleared before every query or the next
-        // render throws "Number of remaining buffer elements is 0, must be at
-        // least 16" in BufferChecks.checkBuffer.
-        matrixBuffer.clear();
-        GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, matrixBuffer);
-        matrixBuffer.rewind();
-        float[] m = new float[16];
-        matrixBuffer.get(m);
-        Matrix3f normalMatrix = new Matrix3f().set(new float[]{
-                m[0], m[1], m[2],
-                m[4], m[5], m[6],
-                m[8], m[9], m[10]
-        });
-
         GlStateManager.setActiveTexture(OpenGlHelper.defaultTexUnit);
         GlStateManager.enableTexture2D();
         GlStateManager.enableLighting();
@@ -336,21 +299,11 @@ public class BBModelRenderer {
                     double scale = distanceScale * distance + baseScale;
                     float wx = (float) ((Math.cos(angle) + Math.cos(angle * 1.7)) * scale);
                     float wz = (float) ((Math.sin(angle) + Math.sin(angle * 1.7)) * scale);
-                    float vx = v.x + wx;
-                    float vy = v.y;
-                    float vz = v.z + wz;
-                    float x = m[0] * vx + m[4] * vy + m[8] * vz + m[12];
-                    float y = m[1] * vx + m[5] * vy + m[9] * vz + m[13];
-                    float z = m[2] * vx + m[6] * vy + m[10] * vz + m[14];
-                    Vector3f n = normalMatrix.transform(v.nx, v.ny, v.nz, new Vector3f());
-                    if (n.lengthSquared() > 1e-8f) {
-                        n.normalize();
-                    }
-                    buffer.pos(x, y, z)
+                    buffer.pos(v.x + wx, v.y, v.z + wz)
                             .tex(v.u, v.v)
                             .lightmap(light & 0xFFFF, light >>> 16)
                             .color((int) (red * 255), (int) (green * 255), (int) (blue * 255), (int) (alpha * 255))
-                            .normal(n.x, n.y, n.z)
+                            .normal(v.nx, v.ny, v.nz)
                             .endVertex();
                 }
                 tessellator.draw();

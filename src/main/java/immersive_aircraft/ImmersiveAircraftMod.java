@@ -66,7 +66,7 @@ public final class ImmersiveAircraftMod implements IGuiHandler {
         BackportMod.preInit(event);
 
         AircraftStats.bootstrap();
-        Sounds.bootstrap();
+        // Sounds are registered by SoundRegistration on RegistryEvent.Register<SoundEvent>.
         Items.bootstrap();
         Entities.register(this);
         WeaponRegistry.registerEntities(this, 2);

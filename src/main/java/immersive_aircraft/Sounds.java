@@ -1,38 +1,47 @@
 package immersive_aircraft;
 
-import immersive_aircraft.cobalt.registration.Registration;
+import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.SoundEvent;
 
-import java.util.function.Supplier;
+import java.util.Arrays;
+import java.util.List;
 
+/**
+ * Canonical 1.12.2 SoundEvent declarations: static final instances registered
+ * once from {@link SoundRegistration} during
+ * {@code RegistryEvent.Register<SoundEvent>}.
+ *
+ * <p>Modern Forge/Fabric suppliers cannot be used here: calling
+ * {@code ForgeRegistries.SOUND_EVENTS.register(...)} at runtime after registries
+ * freeze throws {@code IllegalStateException: The object ... is being added too
+ * late}. These fields are the exact objects placed in the registry, so entity
+ * ticks can read them directly at any time.</p>
+ */
 public interface Sounds {
-    Supplier<SoundEvent> ENGINE_START = () -> Registration.registerSound("engine_start");
-    Supplier<SoundEvent> ENGINE_START_BAMBOO_HOPPER = () -> Registration.registerSound("engine_start_bamboo_hopper");
-    Supplier<SoundEvent> ENGINE_START_WARSHIP = () -> Registration.registerSound("engine_start_warship");
-    Supplier<SoundEvent> WARSHIP = () -> Registration.registerSound("warship");
-    Supplier<SoundEvent> PROPELLER = () -> Registration.registerSound("propeller");
-    Supplier<SoundEvent> PROPELLER_BAMBOO_HOPPER = () -> Registration.registerSound("propeller_bamboo_hopper");
-    Supplier<SoundEvent> PROPELLER_SMALL = () -> Registration.registerSound("propeller_small");
-    Supplier<SoundEvent> PROPELLER_TINY = () -> Registration.registerSound("propeller_tiny");
-    Supplier<SoundEvent> WOOSH = () -> Registration.registerSound("woosh");
-    Supplier<SoundEvent> REPAIR = () -> Registration.registerSound("repair");
-    Supplier<SoundEvent> CANNON = () -> Registration.registerSound("cannon");
+    SoundEvent ENGINE_START = create("engine_start");
+    SoundEvent ENGINE_START_BAMBOO_HOPPER = create("engine_start_bamboo_hopper");
+    SoundEvent ENGINE_START_WARSHIP = create("engine_start_warship");
+    SoundEvent WARSHIP = create("warship");
+    SoundEvent PROPELLER = create("propeller");
+    SoundEvent PROPELLER_BAMBOO_HOPPER = create("propeller_bamboo_hopper");
+    SoundEvent PROPELLER_SMALL = create("propeller_small");
+    SoundEvent PROPELLER_TINY = create("propeller_tiny");
+    SoundEvent WOOSH = create("woosh");
+    SoundEvent REPAIR = create("repair");
+    SoundEvent CANNON = create("cannon");
 
-    /**
-     * Registers all 11 SoundEvents during preInit, when the Forge registry is open.
-     * Lazy suppliers keep class loading (and registry writes) out of mod construction.
-     */
-    static void bootstrap() {
-        ENGINE_START.get();
-        ENGINE_START_BAMBOO_HOPPER.get();
-        ENGINE_START_WARSHIP.get();
-        WARSHIP.get();
-        PROPELLER.get();
-        PROPELLER_BAMBOO_HOPPER.get();
-        PROPELLER_SMALL.get();
-        PROPELLER_TINY.get();
-        WOOSH.get();
-        REPAIR.get();
-        CANNON.get();
+    static SoundEvent create(String name) {
+        ResourceLocation id = new ResourceLocation(Main.MOD_ID, name);
+        SoundEvent event = new SoundEvent(id);
+        event.setRegistryName(id);
+        return event;
+    }
+
+    /** All 11 sound events, matching assets/immersive_aircraft/sounds.json. */
+    static List<SoundEvent> all() {
+        return Arrays.asList(
+                ENGINE_START, ENGINE_START_BAMBOO_HOPPER, ENGINE_START_WARSHIP,
+                WARSHIP, PROPELLER, PROPELLER_BAMBOO_HOPPER, PROPELLER_SMALL,
+                PROPELLER_TINY, WOOSH, REPAIR, CANNON);
     }
 }

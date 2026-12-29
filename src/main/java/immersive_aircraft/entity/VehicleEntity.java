@@ -987,7 +987,7 @@ public abstract class VehicleEntity extends Entity {
                 component.getStyle().setColor(color);
                 sendMessage(player, component);
 
-                world.playSound(null, posX, posY, posZ, Sounds.REPAIR.get(),
+                world.playSound(null, posX, posY, posZ, Sounds.REPAIR,
                         SoundCategory.NEUTRAL, 1.0f, 0.7f + rand.nextFloat() * 0.2f);
             } else {
                 for (AxisAlignedBB shape : getAdditionalShapes()) {

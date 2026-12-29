@@ -21,7 +21,10 @@ public final class Registration {
     }
 
     public static <T extends IForgeRegistryEntry<T>> T register(IForgeRegistry<T> registry, ResourceLocation id, T entry) {
-        entry.setRegistryName(id);
+        // IForgeRegistryEntry.Impl.setRegistryName throws if called twice, even with the same name.
+        if (!id.equals(entry.getRegistryName())) {
+            entry.setRegistryName(id);
+        }
         registry.register(entry);
         return entry;
     }
@@ -30,8 +33,13 @@ public final class Registration {
         return register(registry, new ResourceLocation(MOD_ID, name), entry);
     }
 
+    /** Returns the already-registered SoundEvent if present; never registers at runtime. */
     public static SoundEvent registerSound(String name) {
         ResourceLocation id = new ResourceLocation(MOD_ID, name);
+        SoundEvent existing = ForgeRegistries.SOUND_EVENTS.getValue(id);
+        if (existing != null) {
+            return existing;
+        }
         SoundEvent event = new SoundEvent(id);
         return register(ForgeRegistries.SOUND_EVENTS, id, event);
     }

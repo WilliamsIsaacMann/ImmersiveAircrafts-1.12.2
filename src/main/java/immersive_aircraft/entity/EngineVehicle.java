@@ -96,11 +96,11 @@ public abstract class EngineVehicle extends InventoryVehicleEntity {
     }
 
     protected SoundEvent getEngineStartSound() {
-        return Sounds.ENGINE_START.get();
+        return Sounds.ENGINE_START;
     }
 
     protected SoundEvent getEngineSound() {
-        return Sounds.PROPELLER.get();
+        return Sounds.PROPELLER;
     }
 
     protected float getEngineVolume() {
