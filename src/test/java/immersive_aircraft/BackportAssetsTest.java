@@ -97,7 +97,8 @@ public class BackportAssetsTest {
                     assertEquals(15, object.get("data").getAsInt(), "white carpet metadata in " + recipe);
                 }
             }
-            for (JsonElement child : object) {
+            for (java.util.Map.Entry<String, JsonElement> e : object.entrySet()) {
+                JsonElement child = e.getValue();
                 walk(child, recipe);
             }
         } else if (element.isJsonArray()) {
