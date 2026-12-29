@@ -145,7 +145,7 @@ public class BackportAssetsTest {
                     ogg = sound.getAsJsonObject().get("name").getAsString();
                 }
                 assertTrue(ogg.startsWith("immersive_aircraft:"), "owned sound: " + ogg);
-                String oggPath = "/assets/" + ogg.replace(':', '/') + ".ogg";
+                String oggPath = "/assets/" + ogg.replace(':', '/').replaceFirst("/", "/sounds/") + ".ogg";
                 try (InputStream in = BackportAssetsTest.class.getResourceAsStream(oggPath)) {
                     assertNotNull(in, "missing sound file " + oggPath + " for " + name);
                 }
