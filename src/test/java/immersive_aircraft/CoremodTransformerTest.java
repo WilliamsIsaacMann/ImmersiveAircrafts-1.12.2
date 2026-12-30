@@ -120,11 +120,11 @@ class CoremodTransformerTest {
         AbstractInsnNode ret = nextReal(zero);
         assertEquals(Opcodes.IRETURN, ret.getOpcode());
 
+        // The original body keeps its own compiler-generated frames (e.g. F_SAME1 for the
+        // int result at the merge label); the inserted branch target needs an F_SAME frame.
         boolean sawSameFrame = false;
         for (AbstractInsnNode node = mn.instructions.getFirst(); node != null; node = node.getNext()) {
-            if (node instanceof FrameNode) {
-                assertEquals(Opcodes.F_SAME, ((FrameNode) node).type,
-                        "the branch target at the original body must carry an explicit F_SAME frame");
+            if (node instanceof FrameNode && ((FrameNode) node).type == Opcodes.F_SAME) {
                 sawSameFrame = true;
             }
         }
