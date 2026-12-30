@@ -8,10 +8,13 @@ import net.minecraft.util.text.TextComponentTranslation;
 
 /**
  * 1.12.2 equivalent of upstream ItemGroups: a single CreativeTabs instance
- * using the same translation key and biplane icon.
+ * using the same translation key and biplane icon. 1.12.2 builds the
+ * translation key as "itemGroup." + label, so the label itself must be
+ * "immersive_aircraft.immersive_aircraft_tab" to resolve upstream's key
+ * "itemGroup.immersive_aircraft.immersive_aircraft_tab".
  */
 public final class ItemGroups {
-    public static final CreativeTabs MAIN = new CreativeTabs(Main.MOD_ID + "_tab") {
+    public static final CreativeTabs MAIN = new CreativeTabs(Main.MOD_ID + "." + Main.MOD_ID + "_tab") {
         @Override
         public ItemStack createIcon() {
             return new ItemStack(Items.BIPLANE.get());

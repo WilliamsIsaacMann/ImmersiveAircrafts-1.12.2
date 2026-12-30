@@ -70,7 +70,35 @@ public class ClientMain extends ServerMain {
 
     @Override
     public void init(FMLInitializationEvent event) {
+        // 1.12.2 Forge creates Minecraft.renderManager AFTER FMLPreInitializationEvent
+        // (beginMinecraftLoading runs before startGame constructs RenderManager), so the
+        // player renderer must be swapped in here, during FMLInitializationEvent.
+        registerPlayerRenderer();
         VehicleDataLoader.get(Entities.BIPLANE);
+    }
+
+    /**
+     * Replaces the vanilla default/slim RenderPlayer entries in RenderManager.skinMap
+     * with IAPlayerRenderer, which adds the upstream seated/crouching posture and
+     * vehicle tilt to the player model (1.12.2 has no mixin/rendering hooks for this).
+     */
+    private static void registerPlayerRenderer() {
+        Minecraft minecraft = Minecraft.getMinecraft();
+        net.minecraft.client.renderer.entity.RenderManager renderManager =
+                minecraft == null ? null : minecraft.getRenderManager();
+        if (renderManager == null) {
+            return;
+        }
+        java.util.Map<String, net.minecraft.client.renderer.entity.RenderPlayer> skins = renderManager.getSkinMap();
+        if (skins == null) {
+            return;
+        }
+        if (skins.containsKey("default")) {
+            skins.put("default", new immersive_aircraft.client.render.entity.renderer.IAPlayerRenderer(renderManager, false));
+        }
+        if (skins.containsKey("slim")) {
+            skins.put("slim", new immersive_aircraft.client.render.entity.renderer.IAPlayerRenderer(renderManager, true));
+        }
     }
 
     @Override
@@ -106,10 +134,10 @@ public class ClientMain extends ServerMain {
                 KeyBindings.consumeClick(KeyBindings.dismount);
             }
 
-            if (client.world == null || client.world.getWorldTime() == lastTime) {
+            if (client.world == null || client.world.getTotalWorldTime() == lastTime) {
                 return;
             }
-            lastTime = client.world.getWorldTime();
+            lastTime = client.world.getTotalWorldTime();
 
             // Toggle view when entering a vehicle
             if (Config.getInstance().separateCamera) {
@@ -174,12 +202,10 @@ public class ClientMain extends ServerMain {
                 if (viewed instanceof EntityPlayer && MouseFlight.isEnabled(vehicle)) {
                     event.setPitch(event.getPitch() + MouseFlight.getCameraPitchOffset());
                 } else {
-                    float playerPitch = viewed.prevRotationPitch
-                            + (viewed.rotationPitch - viewed.prevRotationPitch) * partialTicks;
-                    float playerYaw = viewed.prevRotationYaw
-                            + (viewed.rotationYaw - viewed.prevRotationYaw) * partialTicks;
-                    event.setPitch(event.getPitch() + vehicle.getViewXRot(partialTicks) - playerPitch);
-                    event.setYaw(event.getYaw() + vehicle.getViewYRot(partialTicks) - playerYaw);
+                    // Upstream CameraMixin: camera yaw stays the player's look yaw (which follows
+                    // the vehicle via copyEntityData), pitch adds the vehicle's pitch, roll follows
+                    // the vehicle. Do not replace the player's own look pitch/yaw.
+                    event.setPitch(event.getPitch() + vehicle.getViewXRot(partialTicks));
                     event.setRoll(-vehicle.getRoll(partialTicks));
                 }
             }

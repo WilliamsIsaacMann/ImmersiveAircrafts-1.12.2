@@ -64,7 +64,7 @@ public abstract class VehicleEntityRenderer<T extends VehicleEntity> extends Ren
         }
 
         // Updated animation variables
-        float time = (entity.world.getWorldTime() % 24000L + partialTicks) / 20.0f;
+        float time = (entity.world.getTotalWorldTime() % 24000L + partialTicks) / 20.0f;
         BBAnimationVariables.set("time", time);
         entity.setAnimationVariables(partialTicks);
 

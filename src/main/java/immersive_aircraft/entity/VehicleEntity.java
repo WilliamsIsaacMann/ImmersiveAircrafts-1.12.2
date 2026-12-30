@@ -147,14 +147,10 @@ public abstract class VehicleEntity extends Entity {
         return entry != null && entry.getRegistryName() != null ? entry.getRegistryName() : Main.locate("biplane");
     }
 
-    /** 1.12.2 chat delivery: EntityPlayerMP.sendMessage on the server, status line on the client. */
+    /** 1.12.2 action-bar delivery, matching upstream displayClientMessage(component, true). */
     public static void sendMessage(EntityPlayer player, ITextComponent component) {
         if (player == null) return;
-        if (player instanceof EntityPlayerMP) {
-            ((EntityPlayerMP) player).sendMessage(component);
-        } else {
-            player.sendStatusMessage(component, false);
-        }
+        player.sendStatusMessage(component, true);
     }
 
     @Override
@@ -666,7 +662,7 @@ public abstract class VehicleEntity extends Entity {
 
         if (!world.isRemote) {
             int t = Config.getInstance().regenerateHealthEveryNTicks;
-            if (t > 0 && world.getWorldTime() % t == 0) {
+            if (t > 0 && world.getTotalWorldTime() % t == 0) {
                 repair(0.05f / getDurability());
             }
         }
@@ -741,6 +737,12 @@ public abstract class VehicleEntity extends Entity {
                         world.playSound(posX, posY, posZ, SoundEvents.ENTITY_FIREWORK_LAUNCH,
                                 SoundCategory.NEUTRAL, 1.0f, 1.0f, false);
                     }
+
+                    if (onGround && motionX * motionX + motionY * motionY + motionZ * motionZ < 0.0001
+                            && immersive_aircraft.client.VehicleClientInput.shouldShowMountHint(this)) {
+                        sendMessage(player, new TextComponentTranslation("mount.onboard",
+                                immersive_aircraft.client.VehicleClientInput.getDismountKeyName()));
+                    }
                 }
             }
         }
@@ -803,11 +805,11 @@ public abstract class VehicleEntity extends Entity {
         float py = passengerPosition.y();
         float pz = passengerPosition.z();
 
-        // Passenger attachment point: upstream 1.21.1 uses
-        // passenger.getVehicleAttachmentPoint(this) = (0, 0.6, 0); 1.12.2 has no such
-        // API, and its vanilla mounted offset (getMountedYOffset() + getYOffset()) puts
-        // the seated player/camera 0.6 blocks too low. Add the same +0.6 offset here.
-        py += 0.6f - (float) (getMountedYOffset() + passenger.getYOffset());
+        // Upstream positionRider subtracts passenger.getVehicleAttachmentPoint(this):
+        // (0, 0.6, 0) for players, (0, 0, 0) otherwise. 1.12.2's vanilla mounted
+        // offsets (getMountedYOffset + getYOffset) are NOT applied by this override,
+        // so they must not be mixed in here either.
+        py = immersive_aircraft.entity.misc.PassengerSeat.localY(py, passenger instanceof EntityPlayer);
 
         Vector4f worldPosition = transform.transform(new Vector4f(px, py, pz, 1.0f));
         passenger.setPosition(worldPosition.x, worldPosition.y, worldPosition.z);
@@ -1101,11 +1103,20 @@ public abstract class VehicleEntity extends Entity {
         return gunner != null ? gunner : getControllingPassenger();
     }
 
-    /** Matches vanilla 1.12.2 Entity.canPassengerSteer(): local player on client, always on server. */
+    /**
+     * Matches upstream VehicleEntity.isControlledByLocalInstance():
+     * a player pilot only controls the vehicle on the client that owns that
+     * local player (local prediction + CPacketVehicleMove), while unmanned
+     * vehicles simulate on the logical server (effective AI). This is also
+     * vanilla 1.12.2 Entity#canPassengerSteer()'s exact result, which
+     * EntityPlayerSP.onUpdate relies on to send CPacketVehicleMove.
+     */
     public boolean isControlledByLocalInstance() {
-        if (!world.isRemote) return true;
         Entity pilot = getControllingPassenger();
-        return pilot instanceof EntityPlayer && ((EntityPlayer) pilot).isUser();
+        if (pilot instanceof EntityPlayer) {
+            return world.isRemote && ((EntityPlayer) pilot).isUser();
+        }
+        return !world.isRemote;
     }
 
     public void setInputs(float x, float y, float z) {
@@ -1136,7 +1147,7 @@ public abstract class VehicleEntity extends Entity {
         }
 
         inputPilot = player.getUniqueID();
-        lastPilotInputReceiveTime = world.getWorldTime();
+        lastPilotInputReceiveTime = world.getTotalWorldTime();
         this.dataManager.set(PILOT_INPUT_X, MathHelper.clamp(x, -1.0f, 1.0f));
         this.dataManager.set(PILOT_INPUT_Y, MathHelper.clamp(y, -1.0f, 1.0f));
         this.dataManager.set(PILOT_INPUT_Z, MathHelper.clamp(z, -1.0f, 1.0f));
@@ -1149,7 +1160,7 @@ public abstract class VehicleEntity extends Entity {
         if (!(pilot instanceof EntityPlayerMP) || !inputPilot.equals(pilot.getUniqueID())
                 || pilot.getRidingEntity() != this || pilot.isDead || !pilot.isEntityAlive()
                 || ((EntityPlayerMP) pilot).hasDisconnected()
-                || world.getWorldTime() - lastPilotInputReceiveTime >= PILOT_INPUT_TIMEOUT) {
+                || world.getTotalWorldTime() - lastPilotInputReceiveTime >= PILOT_INPUT_TIMEOUT) {
             inputPilot = null;
             this.dataManager.set(PILOT_INPUT_X, 0.0f);
             this.dataManager.set(PILOT_INPUT_Y, 0.0f);

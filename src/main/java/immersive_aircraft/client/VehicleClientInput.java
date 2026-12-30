@@ -50,4 +50,15 @@ public final class VehicleClientInput {
     public static float airplaneBrake() {
         return AircraftInput.strength(KeyBindings.throttleDown);
     }
+
+    /** True while the "sit still + hold descend" onboard dismount hint should show (upstream tickPilot). */
+    public static boolean shouldShowMountHint(VehicleEntity vehicle) {
+        boolean airplane = vehicle.useAirplaneControls();
+        return (airplane ? KeyBindings.throttleDown : KeyBindings.down).isDown();
+    }
+
+    /** Translated key name for the dismount key (upstream KeyBindings.dismount.getTranslatedKeyMessage()). */
+    public static String getDismountKeyName() {
+        return KeyBindings.dismount.getDisplayName();
+    }
 }

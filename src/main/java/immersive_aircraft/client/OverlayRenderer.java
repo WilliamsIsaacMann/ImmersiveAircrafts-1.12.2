@@ -123,7 +123,7 @@ public class OverlayRenderer {
 
     private void renderAircraftGui(Minecraft client, HudCanvas context, float tickDelta, EngineVehicle aircraft) {
         if (aircraft.getGuiStyle() == EngineVehicle.GUI_STYLE.ENGINE) {
-            float time = (client.world.getWorldTime() % 65536L) + tickDelta;
+            float time = (client.world.getTotalWorldTime() % 65536L) + tickDelta;
             float delta = time - lastTime;
             lastTime = time;
 

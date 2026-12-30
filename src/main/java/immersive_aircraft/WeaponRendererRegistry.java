@@ -98,7 +98,7 @@ public final class WeaponRendererRegistry {
             }
 
             // Same animation clock as VehicleEntityRenderer.renderLocal.
-            float time = (vehicle.world.getWorldTime() % 24000L + partialTicks) / 20.0f;
+            float time = (vehicle.world.getTotalWorldTime() % 24000L + partialTicks) / 20.0f;
             FloatBuffer matrix = ByteBuffer.allocateDirect(16 * 4)
                     .order(ByteOrder.nativeOrder()).asFloatBuffer();
             matrix.put(weapon.getMount().transform().get(new float[16]));
