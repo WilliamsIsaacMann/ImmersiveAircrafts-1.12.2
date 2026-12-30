@@ -94,7 +94,15 @@ public abstract class VehicleEntityRenderer<T extends VehicleEntity> extends Ren
 
     @Override
     public boolean shouldRender(T entity, ICamera camera, double x, double y, double z) {
-        if (!entity.isInRangeToRenderDist(x * x + y * y + z * z)) {
+        // 1.12.2 RenderGlobal.renderEntities passes the interpolated position of the render view
+        // entity (absolute world coordinates, NOT camera-relative): vanilla Render.shouldRender
+        // forwards x/y/z to entity.isInRangeToRender3d(x, y, z), which subtracts the entity's
+        // own position internally. Treating (x, y, z) as a squared distance from the entity
+        // (the old x*x + y*y + z*z) culled the plane whenever it was more than ~92 blocks from
+        // world origin (e.g. at x=314, z=801: 741k > (1.45*64)^2 = 8612), making a placed
+        // biplane invisible unless the local player was riding it (RenderGlobal bypasses
+        // shouldRender for entities isRidingOrBeingRiddenBy(player)).
+        if (!entity.isInRangeToRender3d(x, y, z)) {
             return false;
         }
         AxisAlignedBB box = entity.getBoundingBoxForCulling().grow(getCullingBoundingBoxInflation());

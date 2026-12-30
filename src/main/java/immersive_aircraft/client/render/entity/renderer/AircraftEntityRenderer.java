@@ -28,8 +28,22 @@ public abstract class AircraftEntityRenderer<T extends AircraftEntity> extends I
     @Override
     public void doRender(T entity, double x, double y, double z, float yaw, float partialTicks) {
         super.doRender(entity, x, y, z, yaw, partialTicks);
-        // Trails are already in camera-relative world space; draw them at the
-        // camera pose (before the entity's own rotation) like upstream's peek().
-        entity.getTrails().forEach(TrailRenderer::render);
+        // Trails are stored in absolute world coordinates and drawn at the camera pose
+        // (before the entity's own rotation) like upstream's peek().
+        //
+        // 1.12.2 GL coordinates during entity rendering are relative to
+        // RenderManager.renderPos (the render view entity's interpolated position, set by
+        // RenderGlobal.renderEntities); RenderManager.renderEntityStatic hands doRender
+        // x = interpolatedEntityX - renderPosX, so renderPos = interpolatedEntityPos - offset.
+        // Subtracting the eye camera position (ActiveRenderInfo.getCameraPosition) would
+        // double-apply the eye-height / third-person offset that orientCamera already puts
+        // into the modelview matrix.
+        double entityX = entity.lastTickPosX + (entity.posX - entity.lastTickPosX) * partialTicks;
+        double entityY = entity.lastTickPosY + (entity.posY - entity.lastTickPosY) * partialTicks;
+        double entityZ = entity.lastTickPosZ + (entity.posZ - entity.lastTickPosZ) * partialTicks;
+        double renderPosX = entityX - x;
+        double renderPosY = entityY - y;
+        double renderPosZ = entityZ - z;
+        entity.getTrails().forEach(trail -> TrailRenderer.render(trail, renderPosX, renderPosY, renderPosZ));
     }
 }

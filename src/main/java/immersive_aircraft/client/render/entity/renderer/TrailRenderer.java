@@ -14,19 +14,20 @@ import org.lwjgl.opengl.GL11;
  * 1.12.2 port of upstream TrailRenderer.
  *
  * <p>Trail buffer entries are world-space points (7 floats: first xyz, second
- * xyz, strength). Rendering subtracts the active camera position, so the
- * resulting quads are already in camera-relative space; upstream's
+ * xyz, strength). Rendering subtracts the 1.12.2 entity-render frame origin
+ * ({@code RenderManager.renderPos}, the interpolated render-view entity
+ * position recovered by the caller from {@code doRender}'s camera-relative
+ * offsets), so the quads land where the trail was recorded; upstream's
  * {@code matrices.normal()} of the pre-rotation pose is likewise identity.</p>
  */
 public class TrailRenderer {
     private static final ResourceLocation TRAIL_TEXTURE = Main.locate("textures/entity/trail.png");
 
-    public static void render(Trail trail) {
+    public static void render(Trail trail, double renderPosX, double renderPosY, double renderPosZ) {
         if (trail.nullEntries >= trail.size || trail.entries == 0) {
             return;
         }
 
-        net.minecraft.util.math.Vec3d pos = Main.cameraGetter.getPosition();
         int light = BBModelRenderer.FULL_LIGHT;
         net.minecraft.client.renderer.OpenGlHelper.setLightmapTextureCoords(
                 net.minecraft.client.renderer.OpenGlHelper.lightmapTexUnit, light & 0xFFFF, light >>> 16);
@@ -53,16 +54,16 @@ public class TrailRenderer {
             int a1 = clampAlpha((1.0f - (float) i / trail.size) * 255.0f * trail.buffer[pre + 6]);
             int a2 = i == (trail.size - 1) ? 0 : clampAlpha((1.0f - ((float) i + 1) / trail.size) * 255.0f * trail.buffer[index + 6]);
 
-            vertex(buffer, trail, pre, 0.0f, 0.0f, pos, a1, light);
-            vertex(buffer, trail, pre + 3, 0.0f, 1.0f, pos, a1, light);
-            vertex(buffer, trail, index + 3, 1.0f, 1.0f, pos, a2, light);
-            vertex(buffer, trail, index, 1.0f, 0.0f, pos, a2, light);
+            vertex(buffer, trail, pre, 0.0f, 0.0f, renderPosX, renderPosY, renderPosZ, a1, light);
+            vertex(buffer, trail, pre + 3, 0.0f, 1.0f, renderPosX, renderPosY, renderPosZ, a1, light);
+            vertex(buffer, trail, index + 3, 1.0f, 1.0f, renderPosX, renderPosY, renderPosZ, a2, light);
+            vertex(buffer, trail, index, 1.0f, 0.0f, renderPosX, renderPosY, renderPosZ, a2, light);
 
             // Double-sided (anti-culling) reverse quad
-            vertex(buffer, trail, index, 1.0f, 0.0f, pos, a2, light);
-            vertex(buffer, trail, index + 3, 1.0f, 1.0f, pos, a2, light);
-            vertex(buffer, trail, pre + 3, 0.0f, 1.0f, pos, a1, light);
-            vertex(buffer, trail, pre, 0.0f, 0.0f, pos, a1, light);
+            vertex(buffer, trail, index, 1.0f, 0.0f, renderPosX, renderPosY, renderPosZ, a2, light);
+            vertex(buffer, trail, index + 3, 1.0f, 1.0f, renderPosX, renderPosY, renderPosZ, a2, light);
+            vertex(buffer, trail, pre + 3, 0.0f, 1.0f, renderPosX, renderPosY, renderPosZ, a1, light);
+            vertex(buffer, trail, pre, 0.0f, 0.0f, renderPosX, renderPosY, renderPosZ, a1, light);
         }
 
         tessellator.draw();
@@ -79,10 +80,11 @@ public class TrailRenderer {
     }
 
     private static void vertex(BufferBuilder buffer, Trail trail, int index, float u, float v,
-                               net.minecraft.util.math.Vec3d cameraPos, int alpha, int light) {
-        float x = (float) (trail.buffer[index] - cameraPos.x);
-        float y = (float) (trail.buffer[index + 1] - cameraPos.y);
-        float z = (float) (trail.buffer[index + 2] - cameraPos.z);
+                               double renderPosX, double renderPosY, double renderPosZ,
+                               int alpha, int light) {
+        float x = (float) (trail.buffer[index] - renderPosX);
+        float y = (float) (trail.buffer[index + 1] - renderPosY);
+        float z = (float) (trail.buffer[index + 2] - renderPosZ);
         int gray = Math.max(0, Math.min(255, (int) (trail.gray * 255.0f)));
         buffer.pos(x, y, z)
                 .tex(u, v)

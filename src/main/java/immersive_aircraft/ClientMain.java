@@ -31,6 +31,9 @@ import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.client.renderer.entity.RenderPlayer;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.client.renderer.block.model.ModelResourceLocation;
+import net.minecraft.item.Item;
+import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.text.ITextComponent;
 import net.minecraft.util.text.TextComponentString;
 import net.minecraft.util.text.TextComponentTranslation;
@@ -39,6 +42,7 @@ import net.minecraftforge.client.event.EntityViewRenderEvent;
 import net.minecraftforge.client.event.GuiOpenEvent;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.client.event.RenderPlayerEvent;
+import net.minecraftforge.client.model.ModelLoader;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.client.registry.ClientRegistry;
 import net.minecraftforge.fml.client.registry.RenderingRegistry;
@@ -48,6 +52,7 @@ import net.minecraftforge.fml.common.event.FMLInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLPostInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.common.registry.ForgeRegistries;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -85,6 +90,7 @@ public class ClientMain extends ServerMain {
             ClientRegistry.registerKeyBinding(binding);
         }
         BBModelLoader.load();
+        registerItemModels();
         RenderingRegistry.registerEntityRenderingHandler(BiplaneEntity.class,
                 renderManager -> new BiplaneEntityRenderer<BiplaneEntity>(renderManager));
         // Upstream registers BulletEntityRenderer and TinyTNTRenderer alongside the vehicle
@@ -97,6 +103,38 @@ public class ClientMain extends ServerMain {
                 renderManager -> new TinyTNTRenderer(renderManager));
         MinecraftForge.EVENT_BUS.register(EVENTS);
         postLoad();
+    }
+
+    /**
+     * Registers the vanilla {@code "inventory"} item model variant for every item in the
+     * {@code immersive_aircraft} namespace (the 21 plain items, the 8 backport items and the
+     * 9 backport ItemBlocks).
+     *
+     * <p>Forge 1.12.2 does NOT put a mod item into the ItemModelMesher on its own:
+     * {@code ModelLoader.loadItemModels()} bakes {@code models/item/<registryname>.json} into the
+     * ModelManager under {@code <name>#inventory}, but {@code ItemModelMesher.getItemModel}
+     * only asks {@code ItemModelMesherForge}, which is populated exclusively from
+     * {@code ModelLoader.setCustomModelResourceLocation} / {@code setCustomMeshDefinition}
+     * (see {@code ModelLoader.onRegisterItems}, called from {@code RenderItem.registerItems}).
+     * Without this call every mod item falls through to {@code ModelManager.getMissingModel()}
+     * and renders with no texture (the "items still textureless" report).</p>
+     *
+     * <p>Called from preInit (the client proxy runs last in the mod's preInit, so all items are
+     * already registered) and long before {@code RenderItem} is created in
+     * {@code Minecraft.startGame()}.</p>
+     */
+    private static int registerItemModels() {
+        int count = 0;
+        for (Item item : ForgeRegistries.ITEMS) {
+            ResourceLocation name = item.getRegistryName();
+            if (name != null && Main.MOD_ID.equals(name.getNamespace())) {
+                ModelLoader.setCustomModelResourceLocation(item, 0,
+                        new ModelResourceLocation(name, "inventory"));
+                count++;
+            }
+        }
+        LOGGER.info("[immersive_aircraft] registered {} item models (ModelLoader.setCustomModelResourceLocation, inventory variant)", count);
+        return count;
     }
 
     @Override
