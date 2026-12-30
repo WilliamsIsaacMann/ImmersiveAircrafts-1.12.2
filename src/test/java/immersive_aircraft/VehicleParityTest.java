@@ -165,13 +165,24 @@ public class VehicleParityTest {
         assertTrue(init.contains("registerPlayerRenderer()"),
                 "RenderManager only exists after preInit; the swap must run in init()");
         String register = methodBody(client, "private static void registerPlayerRenderer()");
-        assertTrue(register.contains("getSkinMap()"));
+        // 1.12.2 RenderManager.getSkinMap() returns Collections.unmodifiableMap(skinMap):
+        // calling put() on it crashes mod init (UnsupportedOperationException, round 22).
+        // The private field skinMap (SRG field_178636_l) must be fetched via reflection.
+        assertFalse(register.contains("renderManager.getSkinMap()"),
+                "getSkinMap() returns an unmodifiable view; put() throws UnsupportedOperationException");
+        assertTrue(register.contains("ObfuscationReflectionHelper.findField(RenderManager.class, \"field_178636_l\")"),
+                "must fetch the private skinMap field through Forge's SRG remapper");
+        assertTrue(register.contains("ReflectionHelper.findField(RenderManager.class, \"skinMap\", \"field_178636_l\")"),
+                "must fall back to ReflectionHelper with both raw field names");
+        assertTrue(register.contains("field.get(renderManager)"), "must read the mutable skinMap map");
         assertTrue(register.contains("skins.put(\"default\""));
         assertTrue(register.contains("skins.put(\"slim\""));
-        assertTrue(register.contains("new immersive_aircraft.client.render.entity.renderer.IAPlayerRenderer(renderManager, false)"));
-        assertTrue(register.contains("new immersive_aircraft.client.render.entity.renderer.IAPlayerRenderer(renderManager, true)"));
+        assertTrue(register.contains("new IAPlayerRenderer(renderManager, false)"));
+        assertTrue(register.contains("new IAPlayerRenderer(renderManager, true)"));
+        assertTrue(register.contains("catch (Throwable"), "reflection failure must log, never crash startup");
         String preInit = methodBody(client, "public void preInit(FMLPreInitializationEvent event)");
         assertFalse(preInit.contains("getSkinMap"), "RenderManager is null during preInit");
+        assertFalse(preInit.contains("registerPlayerRenderer"), "RenderManager is null during preInit");
     }
 
     @Test

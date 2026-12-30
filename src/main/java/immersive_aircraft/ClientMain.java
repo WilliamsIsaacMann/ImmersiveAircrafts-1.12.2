@@ -7,6 +7,7 @@ import immersive_aircraft.client.OverlayRenderer;
 import immersive_aircraft.client.gui.GuiVehicle;
 import immersive_aircraft.client.hud.HudCanvas;
 import immersive_aircraft.client.render.entity.renderer.BiplaneEntityRenderer;
+import immersive_aircraft.client.render.entity.renderer.IAPlayerRenderer;
 import immersive_aircraft.config.Config;
 import immersive_aircraft.entity.BiplaneEntity;
 import immersive_aircraft.entity.InventoryVehicleEntity;
@@ -18,6 +19,8 @@ import immersive_aircraft.screen.VehicleScreenHandler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.renderer.ActiveRenderInfo;
+import net.minecraft.client.renderer.entity.RenderManager;
+import net.minecraft.client.renderer.entity.RenderPlayer;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.world.World;
@@ -27,14 +30,22 @@ import net.minecraftforge.client.event.RenderPlayerEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.client.registry.ClientRegistry;
 import net.minecraftforge.fml.client.registry.RenderingRegistry;
+import net.minecraftforge.fml.common.ObfuscationReflectionHelper;
+import net.minecraftforge.fml.relauncher.ReflectionHelper;
 import net.minecraftforge.fml.common.event.FMLInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLPostInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
+import java.lang.reflect.Field;
+import java.util.Map;
 
 /** 1.12.2 client proxy and platform hooks (port of upstream ClientMain.java). */
 public class ClientMain extends ServerMain {
+    private static final Logger LOGGER = LogManager.getLogger("immersive_aircraft");
     private static int activeTicks;
     private static boolean isZooming;
     private static boolean isInVehicle;
@@ -81,23 +92,44 @@ public class ClientMain extends ServerMain {
      * Replaces the vanilla default/slim RenderPlayer entries in RenderManager.skinMap
      * with IAPlayerRenderer, which adds the upstream seated/crouching posture and
      * vehicle tilt to the player model (1.12.2 has no mixin/rendering hooks for this).
+     *
+     * <p>1.12.2 {@code RenderManager.getSkinMap()} returns
+     * {@code Collections.unmodifiableMap(skinMap)}, so calling {@code put()} on it throws
+     * {@link UnsupportedOperationException} at mod init. The real mutable map lives in the
+     * private field {@code skinMap} (SRG {@code field_178636_l}), which
+     * {@code RenderManager.getEntityRenderObject} reads directly. We fetch it through
+     * Forge's {@code ObfuscationReflectionHelper} (remaps the SRG name to the runtime name)
+     * with {@code ReflectionHelper.findField} trying both raw names as a fallback.</p>
      */
     private static void registerPlayerRenderer() {
         Minecraft minecraft = Minecraft.getMinecraft();
-        net.minecraft.client.renderer.entity.RenderManager renderManager =
-                minecraft == null ? null : minecraft.getRenderManager();
+        RenderManager renderManager = minecraft == null ? null : minecraft.getRenderManager();
         if (renderManager == null) {
             return;
         }
-        java.util.Map<String, net.minecraft.client.renderer.entity.RenderPlayer> skins = renderManager.getSkinMap();
-        if (skins == null) {
-            return;
-        }
-        if (skins.containsKey("default")) {
-            skins.put("default", new immersive_aircraft.client.render.entity.renderer.IAPlayerRenderer(renderManager, false));
-        }
-        if (skins.containsKey("slim")) {
-            skins.put("slim", new immersive_aircraft.client.render.entity.renderer.IAPlayerRenderer(renderManager, true));
+        try {
+            Field field;
+            try {
+                field = ObfuscationReflectionHelper.findField(RenderManager.class, "field_178636_l");
+            } catch (Throwable remapFailure) {
+                field = ReflectionHelper.findField(RenderManager.class, "skinMap", "field_178636_l");
+            }
+            field.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            Map<String, RenderPlayer> skins = (Map<String, RenderPlayer>) field.get(renderManager);
+            if (skins == null) {
+                LOGGER.warn("[immersive_aircraft] RenderManager.skinMap is null; player posture renderer not installed");
+                return;
+            }
+            if (skins.containsKey("default")) {
+                skins.put("default", new IAPlayerRenderer(renderManager, false));
+            }
+            if (skins.containsKey("slim")) {
+                skins.put("slim", new IAPlayerRenderer(renderManager, true));
+            }
+            LOGGER.info("[immersive_aircraft] installed seated/tilt player renderer into RenderManager.skinMap");
+        } catch (Throwable t) {
+            LOGGER.error("[immersive_aircraft] failed to install player posture renderer", t);
         }
     }
 
