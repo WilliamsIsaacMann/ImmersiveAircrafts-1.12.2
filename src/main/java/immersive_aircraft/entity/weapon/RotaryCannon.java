@@ -48,7 +48,8 @@ public class RotaryCannon extends BulletWeapon {
     public void tick() {
         rotationalManager.tick();
         rotationalManager.pointTo(getEntity());
-        setAnimationVariables(getEntity(), getEntity().ticksExisted);
+        // No setAnimationVariables call here: upstream only sets the weapon animation
+        // variables inside the renderer (WeaponRenderer.render with tickDelta).
     }
 
     @Override

@@ -8,23 +8,35 @@ import immersive_aircraft.client.gui.GuiVehicle;
 import immersive_aircraft.client.hud.HudCanvas;
 import immersive_aircraft.client.render.entity.renderer.BiplaneEntityRenderer;
 import immersive_aircraft.client.render.entity.renderer.IAPlayerRenderer;
+import immersive_aircraft.client.render.entity.renderer.bullet.BulletEntityRenderer;
+import immersive_aircraft.client.render.entity.renderer.bullet.TinyTNTRenderer;
 import immersive_aircraft.config.Config;
+import immersive_aircraft.cobalt.network.NetworkHandler;
 import immersive_aircraft.entity.BiplaneEntity;
 import immersive_aircraft.entity.InventoryVehicleEntity;
 import immersive_aircraft.entity.VehicleEntity;
+import immersive_aircraft.entity.bullet.BulletEntity;
+import immersive_aircraft.entity.bullet.TinyTNT;
 import immersive_aircraft.network.ClientMessageHandler;
+import immersive_aircraft.network.c2s.OpenVehicleInventoryMessage;
 import immersive_aircraft.resources.BBModelLoader;
 import immersive_aircraft.data.VehicleDataLoader;
 import immersive_aircraft.screen.VehicleScreenHandler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
+import net.minecraft.client.gui.inventory.GuiInventory;
 import net.minecraft.client.renderer.ActiveRenderInfo;
+import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.client.renderer.entity.RenderPlayer;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.text.TextComponentString;
+import net.minecraft.util.text.TextComponentTranslation;
 import net.minecraft.world.World;
 import net.minecraftforge.client.event.EntityViewRenderEvent;
+import net.minecraftforge.client.event.GuiOpenEvent;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.client.event.RenderPlayerEvent;
 import net.minecraftforge.common.MinecraftForge;
@@ -75,6 +87,14 @@ public class ClientMain extends ServerMain {
         BBModelLoader.load();
         RenderingRegistry.registerEntityRenderingHandler(BiplaneEntity.class,
                 renderManager -> new BiplaneEntityRenderer<BiplaneEntity>(renderManager));
+        // Upstream registers BulletEntityRenderer and TinyTNTRenderer alongside the vehicle
+        // renderers. Without them 1.12.2 falls back to the missing-texture placeholder for
+        // BulletEntity and to the vanilla full-size RenderTNTPrimed for TinyTNT (which extends
+        // EntityTNTPrimed; RenderManager walks superclasses when resolving the renderer).
+        RenderingRegistry.registerEntityRenderingHandler(BulletEntity.class,
+                renderManager -> new BulletEntityRenderer<BulletEntity>(renderManager));
+        RenderingRegistry.registerEntityRenderingHandler(TinyTNT.class,
+                renderManager -> new TinyTNTRenderer(renderManager));
         MinecraftForge.EVENT_BUS.register(EVENTS);
         postLoad();
     }
@@ -147,6 +167,39 @@ public class ClientMain extends ServerMain {
 
     /** Port of upstream ClientMain.tick() and the client-side mixins' camera/FOV hooks. */
     public static final class ClientEvents {
+        /** Last vehicle entity the local player was riding, for the on-mount hook. */
+        private Entity lastMountedVehicle;
+        /** Vertical crosshair shift applied in Pre(CROSSHAIRS), undone in Post(CROSSHAIRS). */
+        private int crosshairShiftY;
+
+        /**
+         * Upstream ClientPlayNetworkHandlerMixin.handleSetEntityPassengersPacket: when the
+         * local player starts riding a vehicle, snap their rotation to the vehicle's yaw and
+         * show the "mount.onboard" action bar hint (plus the seat controls hint when the
+         * vehicle has more than one seat).
+         */
+        private void handleMountChange(Minecraft client, EntityPlayerSP player) {
+            Entity vehicle = player == null ? null : player.getRidingEntity();
+            if (vehicle == lastMountedVehicle) {
+                return;
+            }
+            lastMountedVehicle = vehicle;
+            if (player == null || !(vehicle instanceof VehicleEntity)) {
+                return;
+            }
+            player.prevRotationYaw = vehicle.rotationYaw;
+            player.rotationYaw = vehicle.rotationYaw;
+            player.rotationYawHead = vehicle.rotationYaw;
+
+            ITextComponent message = new TextComponentTranslation("mount.onboard",
+                    KeyBindings.dismount.getDisplayName());
+            if (((VehicleEntity) vehicle).getPassengerSpace() > 1) {
+                message = new TextComponentString(message.getFormattedText() + " - "
+                        + new TextComponentTranslation("immersive_aircraft.seat_controls").getFormattedText());
+            }
+            client.ingameGUI.setOverlayMessage(message, false);
+        }
+
         @SubscribeEvent
         public void onClientTick(TickEvent.ClientTickEvent event) {
             if (event.phase != TickEvent.Phase.START) {
@@ -160,6 +213,7 @@ public class ClientMain extends ServerMain {
             MouseFlight.tick();
 
             EntityPlayerSP player = client.player;
+            handleMountChange(client, player);
             boolean inVehicle = player != null && player.getLowestRidingEntity() instanceof VehicleEntity;
             if (client.currentScreen != null || !inVehicle) {
                 KeyBindings.consumeClick(KeyBindings.boost);
@@ -270,12 +324,50 @@ public class ClientMain extends ServerMain {
             }
         }
 
+        /**
+         * Upstream ClientPlayerInteractionManagerMixin.isServerControlledInventory: pressing
+         * the inventory key (E) while riding an InventoryVehicleEntity opens the vehicle's
+         * inventory instead of the player's. 1.12.2 opens GuiInventory directly from
+         * Minecraft.processKeyBinds, so intercept the screen open and request the vehicle
+         * container from the server (OpenVehicleInventoryMessage, id 13).
+         */
+        @SubscribeEvent
+        public void onGuiOpen(GuiOpenEvent event) {
+            if (!(event.getGui() instanceof GuiInventory)) {
+                return;
+            }
+            EntityPlayerSP player = Minecraft.getMinecraft().player;
+            if (player != null && player.getRidingEntity() instanceof InventoryVehicleEntity) {
+                event.setCanceled(true);
+                NetworkHandler.sendToServer(new OpenVehicleInventoryMessage());
+            }
+        }
+
         @SubscribeEvent
         public void onOverlayPre(RenderGameOverlayEvent.Pre event) {
+            Minecraft client = Minecraft.getMinecraft();
+            if (event.getType() == RenderGameOverlayEvent.ElementType.CROSSHAIRS) {
+                // Upstream GuiMixin: while mouse flight is enabled, the crosshair is drawn in
+                // every perspective and shifted to MouseFlight.CROSSHAIR_HEIGHT (0.33).
+                if (MouseFlight.isEnabled() && client.player != null) {
+                    int shift = (int) (event.getResolution().getScaledHeight()
+                            * (MouseFlight.CROSSHAIR_HEIGHT - 0.5f));
+                    if (client.gameSettings.thirdPersonView == 0) {
+                        // Vanilla draws the crosshair; move the GUI matrix up for the draw
+                        // and undo the translation in Post(CROSSHAIRS).
+                        GlStateManager.translate(0.0f, shift, 0.0f);
+                        crosshairShiftY = shift;
+                    } else {
+                        // Vanilla skips the crosshair in third person; draw it ourselves.
+                        event.setCanceled(true);
+                        MouseFlight.renderShiftedCrosshair(event.getResolution(), shift);
+                    }
+                }
+                return;
+            }
             if (event.getType() != RenderGameOverlayEvent.ElementType.HEALTH) {
                 return;
             }
-            Minecraft client = Minecraft.getMinecraft();
             if (client.player != null && client.player.getLowestRidingEntity() instanceof VehicleEntity) {
                 event.setCanceled(true);
                 HudCanvas canvas = new HudCanvas(client, event.getResolution().getScaledWidth(),
@@ -286,6 +378,13 @@ public class ClientMain extends ServerMain {
 
         @SubscribeEvent
         public void onOverlayPost(RenderGameOverlayEvent.Post event) {
+            if (event.getType() == RenderGameOverlayEvent.ElementType.CROSSHAIRS) {
+                if (crosshairShiftY != 0) {
+                    GlStateManager.translate(0.0f, -crosshairShiftY, 0.0f);
+                    crosshairShiftY = 0;
+                }
+                return;
+            }
             if (event.getType() != RenderGameOverlayEvent.ElementType.ALL) {
                 return;
             }

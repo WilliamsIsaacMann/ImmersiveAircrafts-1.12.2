@@ -30,9 +30,16 @@ minecraft {
 
 repositories {
     mavenCentral()
+    maven { url = "https://maven.minecraftforge.net/" }
+    maven { url = "https://libraries.minecraft.net/" }
 }
 
 dependencies {
+    // Provided by the Forge 1.12.2 runtime (asm-debug-all 5.2 + launchwrapper 1.12).
+    // NOT shaded into the mod jar - the coremod plugin/transformer use them at launch.
+    compile 'net.minecraft:launchwrapper:1.12'
+    compile 'org.ow2.asm:asm-debug-all:5.2'
+
     testImplementation "org.junit.jupiter:junit-jupiter:5.10.3"
     testRuntimeOnly "org.junit.platform:junit-platform-launcher:1.10.3"
 }
@@ -62,6 +69,15 @@ processResources {
 
     from(sourceSets.main.resources.srcDirs) {
         exclude 'mcmod.info', 'pack.mcmeta'
+    }
+}
+
+jar {
+    // FML coremod attributes (no META-INF/MANIFEST.MF resource in src/main/resources, so
+    // Gradle owns the manifest exclusively).
+    manifest {
+        attributes 'FMLCorePlugin': 'immersive_aircraft.core.ImmersiveAircraftPlugin',
+                   'FMLCorePluginContainsFMLMod': 'true'
     }
 }
 

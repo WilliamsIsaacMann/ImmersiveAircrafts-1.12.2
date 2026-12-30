@@ -998,7 +998,9 @@ public abstract class VehicleEntity extends Entity {
                         double px = center.x + (shape.maxX - shape.minX) * (rand.nextDouble() - 0.5) * 1.5;
                         double py = center.y + (shape.maxY - shape.minY) * (rand.nextDouble() - 0.5) * 1.5;
                         double pz = center.z + (shape.maxZ - shape.minZ) * (rand.nextDouble() - 0.5) * 1.5;
-                        world.spawnParticle(EnumParticleTypes.SMOKE_NORMAL, px, py, pz, 0, 0, 0);
+                        // Upstream: level().addParticle(ParticleTypes.COMPOSTER, x, y, z, 0, random.nextDouble(), 0)
+                        // 1.12.2 equivalent of COMPOSTER is VILLAGER_HAPPY (the green bone-meal sparkle).
+                        world.spawnParticle(EnumParticleTypes.VILLAGER_HAPPY, px, py, pz, 0.0, rand.nextDouble(), 0.0);
                     }
                 }
             }

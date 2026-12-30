@@ -74,9 +74,10 @@ public abstract class InventoryVehicleRenderer<T extends InventoryVehicleEntity>
                         }
                     }
                 }
-                BBObject bannerObject = model.objectsByName.get("banner_" + i);
+                // Upstream post-increments the banner index on every banner slot containing a
+                // BannerItem (whether or not the model has a matching banner_<i> object).
+                BBObject bannerObject = model.objectsByName.get("banner_" + (i++));
                 if (bannerObject instanceof immersive_aircraft.resources.bbmodel.BBFaceContainer) {
-                    i++;
                     BBModelRenderer.renderBanner((immersive_aircraft.resources.bbmodel.BBFaceContainer) bannerObject,
                             BBModelRenderer.FULL_LIGHT, true, baseColor, patterns, colors);
                 }

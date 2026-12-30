@@ -24,6 +24,7 @@ public interface MessageHandler {
     int AIRCRAFT_DATA = 10;
     int FIRE_RESPONSE = 11;
     int VEHICLE_UPGRADES = 12;
+    int OPEN_VEHICLE_INVENTORY = 13;
 
     Logger LOGGER = LogManager.getLogger();
 
@@ -48,6 +49,7 @@ public interface MessageHandler {
         NetworkHandler.register(AIRCRAFT_DATA, AircraftDataMessage.class);
         NetworkHandler.register(FIRE_RESPONSE, FireResponse.class);
         NetworkHandler.register(VEHICLE_UPGRADES, VehicleUpgradesMessage.class);
+        NetworkHandler.register(OPEN_VEHICLE_INVENTORY, OpenVehicleInventoryMessage.class);
     }
 
     static void init() {

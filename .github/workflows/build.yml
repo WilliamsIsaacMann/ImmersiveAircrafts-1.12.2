@@ -54,6 +54,14 @@ jobs:
             pack.mcmeta; do
             unzip -l "$JAR" | grep -q " $f\$" || { echo "MISSING: $f"; exit 1; }
           done
+          # Coremod manifest attributes (launchwrapper/ASM coremod for sneak-dismount parity)
+          unzip -p "$JAR" META-INF/MANIFEST.MF | grep -q "FMLCorePlugin: immersive_aircraft.core.ImmersiveAircraftPlugin" || { echo "MISSING FMLCorePlugin manifest attribute"; unzip -p "$JAR" META-INF/MANIFEST.MF; exit 1; }
+          unzip -p "$JAR" META-INF/MANIFEST.MF | grep -q "FMLCorePluginContainsFMLMod: true" || { echo "MISSING FMLCorePluginContainsFMLMod manifest attribute"; exit 1; }
+          # The coremod classes must be present in the jar (not shaded ASM)
+          unzip -l "$JAR" | grep -q " immersive_aircraft/core/ImmersiveAircraftTransformer.class\$" || { echo "MISSING coremod transformer class"; exit 1; }
+          if unzip -l "$JAR" | grep -q " org/objectweb/asm/tree/ClassNode.class\$"; then
+            echo "ASM must NOT be shaded into the jar"; exit 1
+          fi
       - name: Verify JUnit tests ran
         run: |
           test -d build/test-results/test
@@ -113,3 +121,6 @@ jobs:
           grep -q "BIPLANE_SMOKE_TEST: PASS" smoke.log
           ! grep -q "BIPLANE_SMOKE_TEST: FAIL" smoke.log
           ! grep -q "Mixin apply failed" smoke.log
+          # Coremod must actually load and patch EntityPlayer at runtime (production SRG names)
+          grep -q "ImmersiveAircraft/ASM. core plugin loaded" smoke.log
+          grep -q "ImmersiveAircraft/ASM. patched EntityPlayer" smoke.log

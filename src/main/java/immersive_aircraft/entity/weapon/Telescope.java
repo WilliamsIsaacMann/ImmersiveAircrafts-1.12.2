@@ -37,7 +37,8 @@ public class Telescope extends Weapon {
                         scopeSound(), net.minecraft.util.SoundCategory.PLAYERS, 1.0f, 1.15f);
             }
         }
-        setAnimationVariables(getEntity(), getEntity().ticksExisted);
+        // No setAnimationVariables call here: upstream only sets the weapon animation
+        // variables inside the renderer (WeaponRenderer.render with tickDelta).
     }
 
     @Override

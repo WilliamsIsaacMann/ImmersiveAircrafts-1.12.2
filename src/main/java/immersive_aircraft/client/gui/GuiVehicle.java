@@ -52,21 +52,36 @@ public class GuiVehicle extends GuiContainer {
         context.blit(TEXTURE, x, y, u, v, w, h, 512, 256);
     }
 
+    /**
+     * Upstream VehicleScreen.drawRectangle uses the modern 11-argument GuiGraphics.blit
+     * overload for the edges and the centre, which STRETCHES the 16x16 tile texture across
+     * the region. The 1.12.2 port previously used the 1:1 region blit with the full edge
+     * length, which sampled pixels outside the 16x16 tile and rendered garbage frame art.
+     */
     protected void drawRectangle(HudCanvas context, int x, int y, int w, int h) {
-        // corners
+        if (w <= 0 || h <= 0) {
+            return;
+        }
+        // corners (16x16, drawn unstretched)
         drawImage(context, x, y, 176, 0, 16, 16);
         drawImage(context, x + w - 16, y, 176 + 32, 0, 16, 16);
         drawImage(context, x + w - 16, y + h - 16, 176 + 32, 32, 16, 16);
         drawImage(context, x, y + h - 16, 176, 32, 16, 16);
 
-        // edges
-        drawImage(context, x + 16, y, 176 + 16, 0, w - 32, 16);
-        drawImage(context, x + 16, y + h - 16, 176 + 16, 32, w - 32, 16);
-        drawImage(context, x, y + 16, 176, 16, 16, h - 32);
-        drawImage(context, x + w - 16, y + 16, 176 + 32, 16, 16, h - 32);
-
-        // center
-        drawImage(context, x + 16, y + 16, 176 + 16, 16, w - 32, h - 32);
+        if (w > 32) {
+            // top/bottom edges: the 16x16 edge tile stretched across the span
+            context.blitStretched(TEXTURE, x + 16, y, w - 32, 16, 176 + 16, 0, 16, 16, 512, 256);
+            context.blitStretched(TEXTURE, x + 16, y + h - 16, w - 32, 16, 176 + 16, 32, 16, 16, 512, 256);
+        }
+        if (h > 32) {
+            // left/right edges
+            context.blitStretched(TEXTURE, x, y + 16, 16, h - 32, 176, 16, 16, 16, 512, 256);
+            context.blitStretched(TEXTURE, x + w - 16, y + 16, 16, h - 32, 176 + 32, 16, 16, 16, 512, 256);
+        }
+        if (w > 32 && h > 32) {
+            // centre tile stretched over the whole inner area
+            context.blitStretched(TEXTURE, x + 16, y + 16, w - 32, h - 32, 176 + 16, 16, 16, 16, 512, 256);
+        }
     }
 
     @Override

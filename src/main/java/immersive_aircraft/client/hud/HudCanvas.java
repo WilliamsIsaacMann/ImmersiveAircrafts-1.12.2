@@ -47,27 +47,72 @@ public class HudCanvas {
         blit(texture, x, y, u, v, w, h, texW, texH, 1.0f);
     }
 
+    /**
+     * Draws the 1:1 region (u, v, w, h) of the texture at (x, y) with size (w, h).
+     * Matches the modern GuiGraphics.blit(ResourceLocation, int, int, int, int, int, int) overload.
+     */
     public void blit(ResourceLocation texture, int x, int y, int u, int v, int w, int h,
                      int texW, int texH, float alpha) {
+        drawTexturedQuad(texture, x, y, w, h,
+                u / (float) texW, v / (float) texH,
+                (u + w) / (float) texW, (v + h) / (float) texH, alpha);
+    }
+
+    /**
+     * Draws the 16x16-style source region (u, v, uWidth, vHeight) stretched over (x, y, w, h).
+     * Matches the modern 11-argument GuiGraphics.blit overload (used for the beveled panels
+     * whose edges and centre are stretched tiles).
+     */
+    public void blitStretched(ResourceLocation texture, int x, int y, int w, int h,
+                              int u, int v, int uWidth, int vHeight, int texW, int texH) {
+        if (uWidth <= 0 || vHeight <= 0 || w <= 0 || h <= 0) {
+            return;
+        }
+        drawTexturedQuad(texture, x, y, w, h,
+                u / (float) texW, v / (float) texH,
+                (u + uWidth) / (float) texW, (v + vHeight) / (float) texH, 1.0f);
+    }
+
+    /**
+     * Shared textured-quad draw. Enables alpha blending for the quad and then RESTORES the
+     * incoming GL state: 1.12.2's GuiContainer.drawScreen() draws the slot items right after
+     * drawGuiContainerBackgroundLayer() and vanilla HUD code assumes blend is still enabled
+     * afterwards. The previous implementation called disableBlend() and never enabled it at
+     * the start, so every blit after the first was drawn unblended (semi-transparent slot
+     * overlays became opaque boxes) and slot items/HUD drew with blending off.
+     */
+    private void drawTexturedQuad(ResourceLocation texture, float x, float y, float w, float h,
+                                  float u0, float v0, float u1, float v1, float alpha) {
+        boolean blendWasEnabled = GL11.glIsEnabled(GL11.GL_BLEND);
+        boolean lightingWasEnabled = GL11.glIsEnabled(GL11.GL_LIGHTING);
         GlStateManager.setActiveTexture(net.minecraft.client.renderer.OpenGlHelper.defaultTexUnit);
         client.getTextureManager().bindTexture(texture);
         GlStateManager.enableTexture2D();
         GlStateManager.disableLighting();
         GlStateManager.enableAlpha();
-        GlStateManager.alphaFunc(516, 0.1f);
+        GlStateManager.alphaFunc(516, 0.1f); // GL_GREATER 0.1 (vanilla GuiGraphics blit)
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA,
+                GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
+                GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
         GlStateManager.color(1.0f, 1.0f, 1.0f, alpha);
-        float uScale = 1.0f / texW;
-        float vScale = 1.0f / texH;
         Tessellator tessellator = Tessellator.getInstance();
         BufferBuilder buffer = tessellator.getBuffer();
         buffer.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX);
-        buffer.pos(x, y + h, 0.0).tex(u * uScale, (v + h) * vScale).endVertex();
-        buffer.pos(x + w, y + h, 0.0).tex((u + w) * uScale, (v + h) * vScale).endVertex();
-        buffer.pos(x + w, y, 0.0).tex((u + w) * uScale, v * vScale).endVertex();
-        buffer.pos(x, y, 0.0).tex(u * uScale, v * vScale).endVertex();
+        buffer.pos(x, y + h, 0.0).tex(u0, v1).endVertex();
+        buffer.pos(x + w, y + h, 0.0).tex(u1, v1).endVertex();
+        buffer.pos(x + w, y, 0.0).tex(u1, v0).endVertex();
+        buffer.pos(x, y, 0.0).tex(u0, v0).endVertex();
         tessellator.draw();
         GlStateManager.color(1.0f, 1.0f, 1.0f, 1.0f);
-        GlStateManager.disableBlend();
+        // Restore the incoming GL state so slot items, labels and later HUD code behave
+        // exactly as they did before this blit.
+        if (!blendWasEnabled) {
+            GlStateManager.disableBlend();
+        }
+        if (lightingWasEnabled) {
+            GlStateManager.enableLighting();
+        }
     }
 
     /** Modern Vec3.zRot(angle) equivalent (rotation about +Z by angle radians). */

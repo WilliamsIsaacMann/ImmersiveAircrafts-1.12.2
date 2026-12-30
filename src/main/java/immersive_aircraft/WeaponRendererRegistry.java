@@ -97,8 +97,6 @@ public final class WeaponRendererRegistry {
                 return;
             }
 
-            // Same animation clock as VehicleEntityRenderer.renderLocal.
-            float time = (vehicle.world.getTotalWorldTime() % 24000L + partialTicks) / 20.0f;
             FloatBuffer matrix = ByteBuffer.allocateDirect(16 * 4)
                     .order(ByteOrder.nativeOrder()).asFloatBuffer();
             matrix.put(weapon.getMount().transform().get(new float[16]));
@@ -107,8 +105,15 @@ public final class WeaponRendererRegistry {
             GlStateManager.pushMatrix();
             try {
                 GlStateManager.multMatrix(matrix);
-                weapon.setAnimationVariables(vehicle, time);
-                BBModelRenderer.renderModel(model, vehicle, time, null, 1.0f, 1.0f, 1.0f, 1.0f);
+                // Upstream InventoryVehicleRenderer passes tickDelta (partialTicks) as the
+                // weapon renderer's "time": WeaponRenderer.render calls
+                // weapon.setAnimationVariables(entity, time) and
+                // BBModelRenderer.renderModel(..., time, ...) with that value, and
+                // RotaryCannon/Telescope use tickDelta = time % 1.0f to interpolate the
+                // rotational manager between the previous and current tick. Passing world
+                // seconds here made pitch/yaw/roll cycle once per second (weapon jitter).
+                weapon.setAnimationVariables(vehicle, partialTicks);
+                BBModelRenderer.renderModel(model, vehicle, partialTicks, null, 1.0f, 1.0f, 1.0f, 1.0f);
             } finally {
                 GlStateManager.popMatrix();
             }

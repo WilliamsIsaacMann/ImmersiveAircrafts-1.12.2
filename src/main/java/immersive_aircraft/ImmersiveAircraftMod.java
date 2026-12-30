@@ -7,6 +7,7 @@ import immersive_aircraft.backport.BackportMod;
 import immersive_aircraft.config.Config;
 import immersive_aircraft.data.VehicleDataLoader;
 import immersive_aircraft.entity.InventoryVehicleEntity;
+import immersive_aircraft.entity.VehicleEntity;
 import immersive_aircraft.item.upgrade.VehicleStat;
 import immersive_aircraft.item.upgrade.VehicleUpgrade;
 import immersive_aircraft.item.upgrade.VehicleUpgradeRegistry;
@@ -163,6 +164,18 @@ public final class ImmersiveAircraftMod implements IGuiHandler {
 
     /** Mirrors upstream SYNC_DATA_PACK_CONTENTS on player join. */
     public static final class CommonEvents {
+        /**
+         * Upstream PlayerEntityMixin.getDestroySpeed: while riding a vehicle the player mines
+         * 5x faster (applies on both sides because getDigSpeed fires BreakSpeed everywhere).
+         */
+        @SubscribeEvent
+        public void onBreakSpeed(net.minecraftforge.event.entity.player.PlayerEvent.BreakSpeed event) {
+            if (event.getEntityPlayer() != null
+                    && event.getEntityPlayer().getLowestRidingEntity() instanceof VehicleEntity) {
+                event.setNewSpeed(event.getNewSpeed() * 5.0f);
+            }
+        }
+
         @SubscribeEvent
         public void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
             EntityPlayer player = event.player;

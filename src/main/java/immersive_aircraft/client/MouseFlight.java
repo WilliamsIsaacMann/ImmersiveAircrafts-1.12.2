@@ -160,6 +160,34 @@ public final class MouseFlight {
         return MathHelper.clamp((error - input * speed * LOOK_AHEAD_TICKS) / STEERING_ANGLE, -1.0f, 1.0f);
     }
 
+    /**
+     * Draws the vanilla 1.12.2 crosshair sprite (textures/gui/icons.png, 16x16 at u=0, v=0) at
+     * the mouse-flight height (upstream GuiMixin renders the crosshair in third person too
+     * while mouse flight is enabled, shifted by guiHeight * (CROSSHAIR_HEIGHT - 0.5)).
+     */
+    public static void renderShiftedCrosshair(ScaledResolution resolution, int shiftY) {
+        Minecraft client = Minecraft.getMinecraft();
+        int x = resolution.getScaledWidth() / 2 - 7;
+        int y = resolution.getScaledHeight() / 2 - 7;
+        float u = 16.0f / 256.0f;
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA,
+                GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
+                GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
+        GlStateManager.color(1.0f, 1.0f, 1.0f, 1.0f);
+        client.getTextureManager().bindTexture(net.minecraft.client.gui.Gui.ICONS);
+        Tessellator tessellator = Tessellator.getInstance();
+        net.minecraft.client.renderer.BufferBuilder buffer = tessellator.getBuffer();
+        buffer.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX);
+        buffer.pos(x, y + shiftY + 16, 0.0).tex(0.0, u).endVertex();
+        buffer.pos(x + 16, y + shiftY + 16, 0.0).tex(u, u).endVertex();
+        buffer.pos(x + 16, y + shiftY, 0.0).tex(u, 0.0).endVertex();
+        buffer.pos(x, y + shiftY, 0.0).tex(0.0, 0.0).endVertex();
+        tessellator.draw();
+        GlStateManager.disableBlend();
+        GlStateManager.color(1.0f, 1.0f, 1.0f, 1.0f);
+    }
+
     /** Draws the inverted-colour flight-nose cursor at the aircraft's projected nose direction. */
     public static void render(ScaledResolution resolution, float partialTicks) {
         Minecraft client = Minecraft.getMinecraft();

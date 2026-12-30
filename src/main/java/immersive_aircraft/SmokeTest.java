@@ -71,11 +71,20 @@ public final class SmokeTest {
                     fail("biplane asItem mismatch");
                     return;
                 }
-                LOGGER.info("BIPLANE_SMOKE_TEST: PASS ticks={} pos=({},{},{}) data={} recipes={} blocks={} items={}",
+                // The ASM coremod must have loaded and patched the production (SRG) EntityPlayer:
+                // a silently unapplied coremod would bring back the vanilla sneak-dismount.
+                if (!immersive_aircraft.core.ImmersiveAircraftTransformer
+                        .wasPatched("net.minecraft.entity.player.EntityPlayer")) {
+                    fail("coremod transformer did not patch EntityPlayer.updateRidden (patched="
+                            + immersive_aircraft.core.ImmersiveAircraftTransformer.patchedClasses() + ")");
+                    return;
+                }
+                LOGGER.info("BIPLANE_SMOKE_TEST: PASS ticks={} pos=({},{},{}) data={} recipes={} blocks={} items={} corepatch={}",
                         ticks, entity.posX, entity.posY, entity.posZ, Entities.BIPLANE,
                         CraftingManager.REGISTRY.getKeys().size(),
                         ForgeRegistries.BLOCKS.getKeys().size(),
-                        ForgeRegistries.ITEMS.getKeys().size());
+                        ForgeRegistries.ITEMS.getKeys().size(),
+                        immersive_aircraft.core.ImmersiveAircraftTransformer.patchedClasses());
                 server.initiateShutdown();
             }
         } catch (Throwable t) {
