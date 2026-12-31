@@ -89,12 +89,10 @@ public abstract class AirplaneEntity extends AircraftEntity {
 
         Vector3f direction = getForwardDirection();
 
-        // speed - damaged aircraft lose thrust and top speed proportionally
-        // (1.0 at full health, down to 0.45 when nearly destroyed).
-        float healthSpeed = 0.45f + 0.55f * MathHelper.clamp(getHealth(), 0.0f, 1.0f);
+        // speed
         float engineSpeed = getProperties().get(VehicleStat.ENGINE_SPEED);
-        float thrust = (float) (Math.pow(getEnginePower(), 2.0) * engineSpeed * ENGINE_THRUST_SCALE) * healthSpeed;
-        float maxSpeed = engineSpeed * ENGINE_SPEED_TO_MAX_SPEED * healthSpeed;
+        float thrust = (float) (Math.pow(getEnginePower(), 2.0) * engineSpeed * ENGINE_THRUST_SCALE);
+        float maxSpeed = engineSpeed * ENGINE_SPEED_TO_MAX_SPEED;
         if (maxSpeed > 0.0f) {
             double forwardSpeed = Math.max(0.0,
                     new Vec3d(motionX, motionY, motionZ).dotProduct(toVec3d(direction))) * 20.0;
@@ -106,7 +104,7 @@ public abstract class AirplaneEntity extends AircraftEntity {
         if (onGround && getEngineTarget() < 1.0) {
             thrust = getProperties().get(VehicleStat.PUSH_SPEED)
                     / (1.0f + (float) new Vec3d(motionX, motionY, motionZ).length() * 5.0f)
-                    * pressingInterpolatedZ.getSmooth() * (1.0f - getEnginePower()) * healthSpeed;
+                    * pressingInterpolatedZ.getSmooth() * (1.0f - getEnginePower());
         }
 
         // accelerate

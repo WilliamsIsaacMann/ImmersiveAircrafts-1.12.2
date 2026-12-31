@@ -117,12 +117,7 @@ public class BackportAssetsTest {
         String source = new String(java.nio.file.Files.readAllBytes(path), StandardCharsets.UTF_8);
         assertFalse(source.contains("GL11.GL_MODELVIEW_MATRIX"),
                 "1.12.2 BufferBuilder.pos applies GL_MODELVIEW_MATRIX itself; manual transform double-transforms");
-        assertFalse(source.contains("GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX"),
-                "1.12.2 BufferBuilder.pos applies GL_MODELVIEW_MATRIX itself; no manual matrix query");
-        assertTrue(source.contains("BufferUtils.createFloatBuffer(16)"),
-                "LWJGL2 glGetFloat needs a direct 16-float buffer");
-        assertFalse(source.contains("FloatBuffer.allocate"),
-                "Heap FloatBuffer is not direct and crashes LWJGL2 glGetFloat");
+        assertFalse(source.contains("GL11.glGetFloat"), "no LWJGL2 matrix queries needed");
         assertTrue(source.contains("buffer.pos(v.x, v.y, v.z)"), "renderFaces must emit local coordinates");
         assertTrue(source.contains("buffer.pos(v.x + wx, v.y, v.z + wz)"),
                 "renderSailObject must emit local coordinates");

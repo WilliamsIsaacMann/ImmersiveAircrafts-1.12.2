@@ -60,17 +60,12 @@ public class BBModelRenderer {
     /** Full-bright combined light (sky 240, block 240) matching 1.12.2's lightmap packing. */
     public static final int FULL_LIGHT = (240 << 16) | 240;
 
-    /** Combined light around the entity, responding to surrounding sky and block light. */
+    /** Combined light at the entity position, equivalent to upstream's dispatcher light. */
     public static int lightFor(VehicleEntity entity) {
         if (entity == null || entity.world == null) {
             return FULL_LIGHT;
         }
-        BlockPos pos = new BlockPos(entity.posX, entity.posY, entity.posZ);
-        int center = entity.world.getCombinedLight(pos, 0);
-        int above = entity.world.getCombinedLight(pos.up(2), 0);
-        int block = Math.max(center & 0xFF, above & 0xFF);
-        int sky = Math.max((center >>> 16) & 0xFF, (above >>> 16) & 0xFF);
-        return (sky << 16) | block;
+        return entity.world.getCombinedLight(new BlockPos(entity.posX, entity.posY, entity.posZ), 0);
     }
 
     @FunctionalInterface
@@ -178,21 +173,8 @@ public class BBModelRenderer {
         GlStateManager.alphaFunc(516, 0.1f);
         GlStateManager.color(1.0f, 1.0f, 1.0f, 1.0f);
         // 1.12.2 has no GlStateManager.isCullEnabled(); read the GL state and restore it
-        // so one cube's cull/colour/alpha state never leaks into subsequent renders.
+        // so one cube's cull setting never leaks into subsequent renders.
         boolean previousCull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
-        boolean previousLighting = GL11.glIsEnabled(GL11.GL_LIGHTING);
-        int previousAlphaFunc = GL11.glGetInteger(GL11.GL_ALPHA_TEST_FUNC);
-        float previousAlphaRef = GL11.glGetFloat(GL11.GL_ALPHA_TEST_REF);
-        // LWJGL2 BufferChecks.checkBuffer requires a DIRECT buffer with >= 16
-        // remaining floats for ANY glGetFloat query, even GL_CURRENT_COLOR
-        // (which writes only 4); heap buffers are rejected.
-        java.nio.FloatBuffer colorBuf = org.lwjgl.BufferUtils.createFloatBuffer(16);
-        GL11.glGetFloat(GL11.GL_CURRENT_COLOR, colorBuf);
-        colorBuf.rewind();
-        float prevR = colorBuf.get();
-        float prevG = colorBuf.get();
-        float prevB = colorBuf.get();
-        float prevA = colorBuf.get();
         boolean wantedCull = cube.enableCulling();
         if (wantedCull != previousCull) {
             if (wantedCull) {
@@ -231,13 +213,6 @@ public class BBModelRenderer {
                 tessellator.draw();
             }
         } finally {
-            GlStateManager.color(prevR, prevG, prevB, prevA);
-            GlStateManager.alphaFunc(previousAlphaFunc, previousAlphaRef);
-            if (previousLighting) {
-                GlStateManager.enableLighting();
-            } else {
-                GlStateManager.disableLighting();
-            }
             if (wantedCull != previousCull) {
                 if (previousCull) {
                     GlStateManager.enableCull();

@@ -41,29 +41,6 @@ category and their exact stat deltas loaded from `data/immersive_aircraft/aircra
 recipes, and the close 1.12.2 replacements used for the ingredients that do not exist in
 vanilla 1.12.2.
 
-## Engine smoke (CBC textures)
-
-Flight physics and controls follow upstream Immersive Aircraft 1.7.0 verbatim; the one
-retained gameplay change is the engine/damage smoke. All 10 `explosion_smoke0..9.png`
-frames from CreateBigCannonsTNT (MIT assets by asd.itamio) are copied verbatim into
-`assets/immersive_aircraft/textures/particle/engine_smoke_0..9.png`, registered into the
-1.12.2 block texture atlas via `TextureStitchEvent.Pre` and rendered on FX layer 1 by
-`EngineSmokeParticle` (momentum drag, heat buoyancy, turbulence, 40% alpha hold then fade,
-slow expansion, night visibility boost). Frames run 4..9 (dark warm exhaust to cool gray
-smoke) so a damaged or broken biplane never emits `FLAME` particles; smoke comes from the
-engine exhausts. Damage smoke starts at **70% health** (`SMOKE_START_HEALTH`), thickens as
-health falls, and at **20% health or below** (`SMOKE_CRITICAL_HEALTH`) pours continuously
-from both exhausts regardless of whether the engine is running. A pristine plane
-with the engine off never smokes. Emission is paced by a randomized fractional
-spawn credit (0.35..1.65 per-tick jitter, at most 1 puff per credit) with wide
-per-puff variation in size (0.5..2.2x), lifetime (1.5..7 s), alpha, shade,
-buoyancy, turbulence, expansion and frame progression. `EngineSmokeParticleManager`
-renders smoke back-to-front with `depthMask(false)` (depth test still on), so
-fading front puffs blend over puffs behind instead of hiding them. Injured
-aircraft also lose thrust and top speed proportionally (down to 45% at zero
-health). All client-only references stay behind `Main.EngineSmokeEmitter` so
-dedicated-server `SideTransformer` is unaffected.
-
 ## Building / verification
 
 **Never build locally** (workspace `GITHUB_ONLY_POLICY.md`). Push to GitHub and verify with Actions:

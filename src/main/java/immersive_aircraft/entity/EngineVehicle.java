@@ -1,7 +1,6 @@
 package immersive_aircraft.entity;
 
 import immersive_aircraft.AircraftStats;
-import immersive_aircraft.Main;
 import immersive_aircraft.Sounds;
 import immersive_aircraft.cobalt.network.NetworkHandler;
 import immersive_aircraft.cobalt.registration.CobaltFuelRegistry;
@@ -23,6 +22,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.datasync.DataParameter;
 import net.minecraft.network.datasync.DataSerializers;
 import net.minecraft.network.datasync.EntityDataManager;
+import net.minecraft.util.EnumParticleTypes;
 import net.minecraft.util.SoundEvent;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
@@ -36,11 +36,6 @@ import java.util.List;
  * Simulated engine behavior, ported from upstream EngineVehicle.
  */
 public abstract class EngineVehicle extends InventoryVehicleEntity {
-    /** Damage smoke starts at 70% health (1.0 = pristine, 0.0 = broken). */
-    public static final float SMOKE_START_HEALTH = 0.70f;
-    /** At or below 20% health the engine emits thick smoke continuously, even with the engine off. */
-    public static final float SMOKE_CRITICAL_HEALTH = 0.20f;
-
     protected static final DataParameter<Float> ENGINE = EntityDataManager.createKey(EngineVehicle.class, DataSerializers.FLOAT);
     private static final DataParameter<Float> UTILIZATION = EntityDataManager.createKey(EngineVehicle.class, DataSerializers.FLOAT);
     private static final DataParameter<Boolean> LOW_ON_FUEL = EntityDataManager.createKey(EngineVehicle.class, DataSerializers.BOOLEAN);
@@ -48,8 +43,6 @@ public abstract class EngineVehicle extends InventoryVehicleEntity {
     public final InterpolatedFloat engineRotation = new InterpolatedFloat();
     public final InterpolatedFloat enginePower = new InterpolatedFloat(20.0f);
     public float engineSpinUpStrength = 0.0f;
-    /** Fractional spawn credit for randomized, paced smoke puffs (one exhaust). */
-    private float smokeSpawnCredit = 0.0f;
     public float engineSound = 0.0f;
     public int mainWarning = 0;
     public int mslWarning = 0;
@@ -341,10 +334,7 @@ public abstract class EngineVehicle extends InventoryVehicleEntity {
     }
 
     public void emitSmokeParticle(float x, float y, float z, float nx, float ny, float nz) {
-        // 1.12.2 WorldClient.tickEntities already limits ticking to loaded entities, so
-        // upstream's camera-range gate is redundant here and silently suppressed smoke
-        // whenever the player stood >32 blocks from a damaged/running biplane.
-        if (!world.isRemote) {
+        if (!isWithinParticleRange() || !world.isRemote) {
             return;
         }
 
@@ -352,47 +342,21 @@ public abstract class EngineVehicle extends InventoryVehicleEntity {
         Matrix3f normalTransform = getVehicleNormalTransform();
 
         float power = getEnginePower();
-        float health = getHealth();
-        float damage = Math.max(0.0f, 1.0f - health);
-        boolean critical = health <= SMOKE_CRITICAL_HEALTH;
-        boolean damaged = health <= SMOKE_START_HEALTH;
-        // A pristine plane with the engine off never smokes.
-        if (power <= 0.05f && !damaged) {
-            smokeSpawnCredit = 0.0f;
-            return;
+        if (power > 0.05) {
+            for (int i = 0; i < 1 + engineSpinUpStrength * 4; i++) {
+                Vector4f p = transformPosition(transform, x, y, z);
+                Vector3f vel = transformVector(normalTransform, nx, ny, nz);
+                Vec3d velocity = new Vec3d(motionX, motionY, motionZ);
+                if (rand.nextFloat() < engineSpinUpStrength * 0.1) {
+                    vel.mul(0.5f);
+                    world.spawnParticle(EnumParticleTypes.FLAME, p.x, p.y, p.z,
+                            vel.x + velocity.x, vel.y + velocity.y, vel.z + velocity.z);
+                } else {
+                    world.spawnParticle(EnumParticleTypes.SMOKE_NORMAL, p.x, p.y, p.z,
+                            vel.x + velocity.x, vel.y + velocity.y, vel.z + velocity.z);
+                }
+            }
         }
-
-        // Paced, randomized spawn timing: base puffs/tick with a 0.35..1.65
-        // per-tick jitter so gaps and bursts vary organically instead of a
-        // fixed dense stream. Damage smoke starts at <=70% health and thickens
-        // toward <=20%, where smoke is guaranteed but still sparse.
-        float rate = 0.0f;
-        if (damaged) {
-            float severity = (SMOKE_START_HEALTH - health) / (SMOKE_START_HEALTH - SMOKE_CRITICAL_HEALTH);
-            rate = critical ? 0.65f : 0.10f + 0.35f * MathHelper.clamp(severity, 0.0f, 1.0f);
-        } else {
-            rate = 0.10f + 0.16f * engineSpinUpStrength;
-        }
-        smokeSpawnCredit = Math.min(2.0f, smokeSpawnCredit + rate * (0.35f + 1.30f * rand.nextFloat()));
-        if (smokeSpawnCredit < 1.0f) {
-            return;
-        }
-        smokeSpawnCredit -= 1.0f;
-
-        Vector4f p = transformPosition(transform, x, y, z);
-        Vector3f vel = transformVector(normalTransform, nx, ny, nz);
-        Vec3d velocity = new Vec3d(motionX, motionY, motionZ);
-        float scale = (critical ? 2.6f : 1.9f) + damage * 1.4f;
-        float darkness = 0.92f - damage * 0.10f;
-        double jitter = 0.06d;
-        Main.engineSmokeEmitter.spawn(world,
-                p.x + (rand.nextDouble() - 0.5d) * 0.12d,
-                p.y + (rand.nextDouble() - 0.5d) * 0.12d,
-                p.z + (rand.nextDouble() - 0.5d) * 0.12d,
-                vel.x + velocity.x + (rand.nextDouble() - 0.5d) * jitter,
-                vel.y + velocity.y + (rand.nextDouble() - 0.5d) * jitter * 0.5d,
-                vel.z + velocity.z + (rand.nextDouble() - 0.5d) * jitter,
-                scale, darkness);
     }
 
     @Override
