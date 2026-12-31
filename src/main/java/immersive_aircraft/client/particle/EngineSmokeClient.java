@@ -68,11 +68,13 @@ public final class EngineSmokeClient {
             spawnCount++;
             if (!loggedFirstSpawn) {
                 loggedFirstSpawn = true;
-                Main.LOGGER.info("[immersive_aircraft] CBC engine smoke spawned: pos=({:.2f},{:.2f},{:.2f}) scale={:.2f} shade={:.2f} sprite={}",
-                        x, y, z, scale, darkness, spriteName(FIRST_FRAME));
+                Main.LOGGER.info(String.format(java.util.Locale.ROOT,
+                        "[immersive_aircraft] CBC engine smoke spawned: pos=(%.2f,%.2f,%.2f) scale=%.2f shade=%.2f sprite=%s",
+                        x, y, z, scale, darkness, spriteName(FIRST_FRAME)));
             } else if (spawnCount % 200 == 0) {
-                Main.LOGGER.info("[immersive_aircraft] CBC engine smoke active: spawned={} scale={:.2f} shade={:.2f}",
-                        spawnCount, scale, darkness);
+                Main.LOGGER.info(String.format(java.util.Locale.ROOT,
+                        "[immersive_aircraft] CBC engine smoke active: spawned=%d scale=%.2f shade=%.2f",
+                        spawnCount, scale, darkness));
             }
         }
     }
