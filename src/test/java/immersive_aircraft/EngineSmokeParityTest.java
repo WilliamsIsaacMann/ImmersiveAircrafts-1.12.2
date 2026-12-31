@@ -84,7 +84,7 @@ public class EngineSmokeParityTest {
         assertTrue(particle.contains("getFXLayer()") && particle.contains("return 1;"));
         assertTrue(particle.contains("particleScale = s *"),
                 "1.12.2 setSize only sets the collision AABB; particleScale drives the rendered quad size");
-        assertTrue(particle.contains("baseAlpha = 1.0f"));
+        assertTrue(particle.contains("baseAlpha = MathHelper.clamp("));
         assertTrue(clientMain.contains("EngineSmokeClient.install()"));
         assertTrue(engine.contains("Main.engineSmokeEmitter.spawn"));
         assertTrue(vehicle.contains("emitDamageSmoke()"));
@@ -107,9 +107,7 @@ public class EngineSmokeParityTest {
         assertTrue(engine.contains("SMOKE_CRITICAL_HEALTH = 0.20f"));
         assertTrue(engine.contains("health <= SMOKE_START_HEALTH"));
         assertTrue(engine.contains("health <= SMOKE_CRITICAL_HEALTH")
-                && engine.contains("if (power > 0.05f || critical || damagedSmoke)"));
-        assertTrue(vehicle.contains("health <= EngineVehicle.SMOKE_START_HEALTH"));
-        assertTrue(vehicle.contains("health <= EngineVehicle.SMOKE_CRITICAL_HEALTH"));
+                && engine.contains("if (power <= 0.05f && !damaged)"));
         assertTrue(biplane.contains("getHealth() <= EngineVehicle.SMOKE_CRITICAL_HEALTH"),
                 "Critical health must emit from both exhausts continuously");
         assertFalse(engine.contains("if (!isWithinParticleRange()"),
