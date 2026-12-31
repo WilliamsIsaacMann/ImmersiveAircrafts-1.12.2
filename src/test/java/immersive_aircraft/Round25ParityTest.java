@@ -248,7 +248,9 @@ public class Round25ParityTest {
                     assertTrue(registered.contains(id) || VANILLA_1122.contains(id),
                             "invalid 1.12.2 ingredient in " + file + ": " + id);
                 }
-                assertTrue(ing.has("data"), "missing data field in " + file);
+                if (!ing.has("ore")) {
+                    assertTrue(ing.has("data"), "missing data field in " + file + ": " + ing);
+                }
             }
             String result = json.getAsJsonObject("result").get("item").getAsString();
             assertTrue(registered.contains(result) || VANILLA_1122.contains(result),
