@@ -27,7 +27,7 @@ public class EngineSmokeParticle extends Particle {
     private final float baseAlpha;
     private final float expansionPerTick;
     private final float buoyancy;
-    private final float heat;
+    private float heat;
     private final float turbulence;
     private final int startFrame;
     private final int frameSpan;
@@ -61,6 +61,11 @@ public class EngineSmokeParticle extends Particle {
     @Override
     public int getFXLayer() {
         return 1;
+    }
+
+    /** Exposes position for depth sorting from EngineSmokeParticleManager. */
+    public net.minecraft.util.math.Vec3d smokePosition() {
+        return new net.minecraft.util.math.Vec3d(posX, posY, posZ);
     }
 
     @Override

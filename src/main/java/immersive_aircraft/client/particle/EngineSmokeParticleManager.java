@@ -43,9 +43,10 @@ public final class EngineSmokeParticleManager extends ParticleManager {
     }
 
     private static double distSq(EngineSmokeParticle p) {
-        double dx = p.posX - Particle.interpPosX;
-        double dy = p.posY - Particle.interpPosY;
-        double dz = p.posZ - Particle.interpPosZ;
+        net.minecraft.util.math.Vec3d pos = p.smokePosition();
+        double dx = pos.x - Particle.interpPosX;
+        double dy = pos.y - Particle.interpPosY;
+        double dz = pos.z - Particle.interpPosZ;
         return dx * dx + dy * dy + dz * dz;
     }
 

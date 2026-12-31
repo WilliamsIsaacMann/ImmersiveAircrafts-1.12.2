@@ -53,7 +53,15 @@ slow expansion, night visibility boost). Frames run 4..9 (dark warm exhaust to c
 smoke) so a damaged or broken biplane never emits `FLAME` particles; smoke comes from the
 engine exhausts. Damage smoke starts at **70% health** (`SMOKE_START_HEALTH`), thickens as
 health falls, and at **20% health or below** (`SMOKE_CRITICAL_HEALTH`) pours continuously
-from both exhausts regardless of whether the engine is running. All client-only references stay behind `Main.EngineSmokeEmitter` so
+from both exhausts regardless of whether the engine is running. A pristine plane
+with the engine off never smokes. Emission is paced by a randomized fractional
+spawn credit (0.35..1.65 per-tick jitter, at most 1 puff per credit) with wide
+per-puff variation in size (0.5..2.2x), lifetime (1.5..7 s), alpha, shade,
+buoyancy, turbulence, expansion and frame progression. `EngineSmokeParticleManager`
+renders smoke back-to-front with `depthMask(false)` (depth test still on), so
+fading front puffs blend over puffs behind instead of hiding them. Injured
+aircraft also lose thrust and top speed proportionally (down to 45% at zero
+health). All client-only references stay behind `Main.EngineSmokeEmitter` so
 dedicated-server `SideTransformer` is unaffected.
 
 ## Building / verification
