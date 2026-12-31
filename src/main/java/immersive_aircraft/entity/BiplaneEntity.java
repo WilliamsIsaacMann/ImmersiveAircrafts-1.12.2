@@ -1,6 +1,7 @@
 package immersive_aircraft.entity;
 
 import immersive_aircraft.Items;
+import immersive_aircraft.Main;
 import immersive_aircraft.entity.misc.TrailDescriptor;
 import immersive_aircraft.util.math.Matrix4f;
 import net.minecraft.item.Item;
