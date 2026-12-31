@@ -13,7 +13,7 @@ A 1:1 Minecraft 1.12.2 Forge port of **the Biplane** from [Immersive Aircraft 1.
 | Physics | `AirplaneEntity`, `AircraftEntity`, `EngineVehicle`, `InventoryVehicleEntity`, `VehicleEntity` | same constants, formulas, gravity (positive-down 0.04 matches 1.21.1 reference), lift, glide, wind, friction, throttle/brake, fuel, damage, collisions, trails, smoke |
 | Controls / HUD / camera | `AircraftInput`, `KeyBindings`, `MouseFlight`, `OverlayRenderer`, `client/hud/*` | 1.12.2 `KeyBinding`/`ClientTickEvent`/`RenderGameOverlayEvent`/`EntityViewRenderEvent` |
 | Inventory / upgrades / weapons / network | `VehicleScreenHandler`, `VehicleInventoryDescription`, `Weapon*`, `c2s`/`s2c` messages | 1.12.2 `Container`/`GuiContainer`/`SimpleNetworkWrapper` |
-| Recipes | 27 `data/.../recipe/*.json` | converted to 1.12.2 recipe JSON with exact patterns and ingredients — **no substitutions** |
+| Recipes | 27 `data/.../recipe/*.json` | converted to 1.12.2 recipe JSON with exact patterns; see [CRAFTING_GUIDE.md](CRAFTING_GUIDE.md) for all 40 recipes and the close 1.12.2 ingredient replacements used to craft the backported modern items |
 
 ### Modern ingredient backports (no substitutions)
 
@@ -28,6 +28,18 @@ Where an upstream recipe needs a block/item that does not exist in vanilla 1.12.
 | `minecraft:netherite_ingot` | `immersive_aircraft:netherite_ingot` | ancient debris / scrap / ingot chain |
 
 Other backported supporting blocks: `copper_ore`, `copper_block`, `amethyst_shard`, `amethyst_block`, `amethyst_cluster`, `ancient_debris`, `netherite_scrap`, `netherite_block`.
+
+## Tooltips & crafting guide (round 25)
+
+Every one of the 38 registered mod items shows a gray italic `.description` tooltip in-game.
+Upstream weapon and vehicle descriptions are verbatim; base parts, upgrades and backported
+ingredients describe their 1.12.2 behaviour. Upgrade items also show the `Aircraft Upgrade`
+category and their exact stat deltas loaded from `data/immersive_aircraft/aircraft_upgrades/*.json`
+(e.g. Nether Engine: `+30% engine power`, `+30% fuel requirement`).
+
+[CRAFTING_GUIDE.md](CRAFTING_GUIDE.md) lists all 40 recipes with exact grid patterns, smelting
+recipes, and the close 1.12.2 replacements used for the ingredients that do not exist in
+vanilla 1.12.2.
 
 ## Building / verification
 

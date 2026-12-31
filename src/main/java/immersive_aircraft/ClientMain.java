@@ -17,12 +17,16 @@ import immersive_aircraft.entity.InventoryVehicleEntity;
 import immersive_aircraft.entity.VehicleEntity;
 import immersive_aircraft.entity.bullet.BulletEntity;
 import immersive_aircraft.entity.bullet.TinyTNT;
+import immersive_aircraft.item.DescriptionItem;
+import immersive_aircraft.item.ItemTooltips;
+import immersive_aircraft.util.FlowingText;
 import immersive_aircraft.network.ClientMessageHandler;
 import immersive_aircraft.network.c2s.OpenVehicleInventoryMessage;
 import immersive_aircraft.resources.BBModelLoader;
 import immersive_aircraft.data.VehicleDataLoader;
 import immersive_aircraft.screen.VehicleScreenHandler;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.I18n;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.gui.inventory.GuiInventory;
 import net.minecraft.client.renderer.ActiveRenderInfo;
@@ -33,6 +37,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.client.renderer.block.model.ModelResourceLocation;
 import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.text.ITextComponent;
 import net.minecraft.util.text.TextComponentString;
@@ -44,6 +49,7 @@ import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.client.event.RenderPlayerEvent;
 import net.minecraftforge.client.model.ModelLoader;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 import net.minecraftforge.fml.client.registry.ClientRegistry;
 import net.minecraftforge.fml.client.registry.RenderingRegistry;
 import net.minecraftforge.fml.common.ObfuscationReflectionHelper;
@@ -431,6 +437,36 @@ public class ClientMain extends ServerMain {
                     event.getResolution().getScaledHeight());
             OverlayRenderer.renderOverlay(canvas, event.getPartialTicks(), 39, event.getPartialTicks());
             OverlayRenderer.renderEngineGauge(canvas, event.getPartialTicks());
+        }
+
+        /**
+         * Upstream DescriptionItem.addInformation applied to backported items and ItemBlocks,
+         * which cannot extend DescriptionItem. DescriptionItem subclasses (all aircraft,
+         * weapons, base parts and upgrades) handle their own tooltips in addInformation.
+         */
+        @SubscribeEvent
+        public void onItemTooltip(ItemTooltipEvent event) {
+            ItemStack stack = event.getItemStack();
+            if (stack == null || stack.isEmpty()) {
+                return;
+            }
+            Item item = stack.getItem();
+            ResourceLocation id = item.getRegistryName();
+            if (id == null || !Main.MOD_ID.equals(id.getNamespace())) {
+                return;
+            }
+            if (item instanceof DescriptionItem) {
+                return;
+            }
+            String key = ItemTooltips.descriptionKey(item);
+            if (I18n.hasKey(key)) {
+                ITextComponent text = new TextComponentTranslation(key).setStyle(ItemTooltips.GRAY_ITALIC);
+                for (ITextComponent line : FlowingText.wrap(text, 180)) {
+                    event.getToolTip().add(line.getFormattedText());
+                }
+            }
+            ItemTooltips.appendUpgradeCategory(stack, event.getToolTip());
+            ItemTooltips.appendUpgradeStats(stack, event.getToolTip());
         }
     }
 }

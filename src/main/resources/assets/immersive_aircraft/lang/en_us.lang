@@ -166,3 +166,40 @@ item.immersive_aircraft.hull_reinforcement.name=Hull Reinforcement
 item.immersive_aircraft.improved_landing_gear.name=Improved Landing Gear
 entity.immersive_aircraft.biplane.name=Biplane
 mount.onboard=Press %s to dismount
+
+# Round 25: in-game tooltips for all 38 mod items (5 base parts, 11 upgrades, 4 weapons,
+# biplane, 8 backport items and 9 backport blocks). Weapon/vehicle descriptions above are
+# verbatim upstream strings; the rest describe the real 1.12.2 port behaviour and stats.
+item.immersive_aircraft.hull.description=Wooden and iron airframe part. Three hulls form the core of a biplane.
+item.immersive_aircraft.engine.description=The heart of an aircraft; burns fuel from the boiler to drive the propeller.
+item.immersive_aircraft.sail.description=Stitched canvas sail that catches the wind.
+item.immersive_aircraft.propeller.description=Forged iron propeller blades for pushing an aircraft forward.
+item.immersive_aircraft.boiler.description=Copper steam boiler; insert fuel into the boiler slot of an aircraft.
+item.immersive_aircraft.enhanced_propeller.description=Streamlined blades: boosts engine power and cuts air friction.
+item.immersive_aircraft.eco_engine.description=Economy-tuned engine: less power, but burns far less fuel.
+item.immersive_aircraft.nether_engine.description=Nether-forged engine: much higher power at the cost of extra fuel burn.
+item.immersive_aircraft.steel_boiler.description=Reinforced steel boiler for higher engine power; uses more fuel.
+item.immersive_aircraft.industrial_gears.description=Precision gear train that trims fuel consumption.
+item.immersive_aircraft.sturdy_pipes.description=Reinforced steam pipes that squeeze out a little more engine power.
+item.immersive_aircraft.gyroscope.description=Cancels wind drift and gently stabilizes your aircraft in flight.
+item.immersive_aircraft.gyroscope_dials.description=Gyroscope with a mechanical instrument panel showing flight data.
+item.immersive_aircraft.gyroscope_hud.description=Gyroscope with an electronic heads-up display projected over the view.
+item.immersive_aircraft.hull_reinforcement.description=Doubles the durability of an aircraft.
+item.immersive_aircraft.improved_landing_gear.description=Reinforced gear that boosts takeoff acceleration and landings.
+item.immersive_aircraft.raw_copper.description=Raw copper mined from copper ore; smelt into copper ingots.
+item.immersive_aircraft.copper_ingot.description=Smelted copper used in boilers, propellers, gears and pipes.
+item.immersive_aircraft.copper_nugget.description=Small copper piece; nine craft one copper ingot.
+item.immersive_aircraft.amethyst_shard.description=Crystalline shard used to craft a spyglass.
+item.immersive_aircraft.netherite_scrap.description=Smelted from ancient debris; four plus four gold ingots make netherite.
+item.immersive_aircraft.netherite_ingot.description=Nether alloy used to build the Nether Engine.
+item.immersive_aircraft.crossbow.description=Backported 1.16 crossbow; fires arrows and crafts a Heavy Crossbow.
+item.immersive_aircraft.spyglass.description=Backported 1.17 spyglass; right-click to zoom, crafts a Telescope.
+tile.immersive_aircraft.blast_furnace.description=Smelts copper ore and raw copper into copper ingots.
+tile.immersive_aircraft.copper_ore.description=Source of raw copper and copper ingots (crafted from stone and clay in 1.12.2).
+tile.immersive_aircraft.copper_block.description=Nine copper ingots compressed into a block.
+tile.immersive_aircraft.raw_copper_block.description=Nine raw copper compressed into a storage block.
+tile.immersive_aircraft.amethyst_block.description=Four amethyst shards compressed into a block.
+tile.immersive_aircraft.amethyst_cluster.description=Grows on budding amethyst; breaks into amethyst shards.
+tile.immersive_aircraft.budding_amethyst.description=Grows amethyst clusters on adjacent air faces over time.
+tile.immersive_aircraft.ancient_debris.description=Smelt into netherite scrap for netherite ingots.
+tile.immersive_aircraft.netherite_block.description=Nine netherite ingots compressed into a block.
