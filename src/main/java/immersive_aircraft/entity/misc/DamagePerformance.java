@@ -14,6 +14,8 @@ public final class DamagePerformance {
     public static final float BASE_SPEED_FACTOR = 0.90f;
     /** At zero health the aircraft retains 20% of its healthy speed. */
     public static final float MIN_HEALTH_SPEED = 0.20f;
+    /** Compensates lift for the 10% calmer cruise so a healthy plane still reaches takeoff lift. */
+    public static final float TAKEOFF_LIFT_COMPENSATION = 1.0f / 0.85f;
     /** Yaw/pitch/roll authority decays gradually with structural damage. */
     public static final float MIN_HEALTH_CONTROL = 0.20f;
 
@@ -45,7 +47,7 @@ public final class DamagePerformance {
     /** Lift and glide efficiency collapse quadratically with damage (0 at zero health). */
     public static float liftFactor(float currentHealth) {
         float h = health(currentHealth);
-        return h * h;
+        return TAKEOFF_LIFT_COMPENSATION * h * h;
     }
 
     /** Upward thrust from pulling up collapses with lift, so a wreck cannot climb. */

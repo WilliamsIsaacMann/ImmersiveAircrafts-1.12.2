@@ -269,7 +269,6 @@ public class ClientMain extends ServerMain {
                 return;
             }
             lastTime = client.world.getTotalWorldTime();
-            TorchLightManager.instance().update(client.world);
 
             // Toggle view when entering a vehicle
             if (Config.getInstance().separateCamera) {
@@ -315,6 +314,10 @@ public class ClientMain extends ServerMain {
         @SubscribeEvent
         public void onRenderTick(TickEvent.RenderTickEvent event) {
             Main.frameTime = event.renderTickTime;
+            Minecraft client = Minecraft.getMinecraft();
+            if (client.world != null) {
+                TorchLightManager.instance().update(client.world, event.renderTickTime);
+            }
         }
 
         @SubscribeEvent

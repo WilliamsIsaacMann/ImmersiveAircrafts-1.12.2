@@ -70,15 +70,39 @@ public class BBModelRenderer {
         if (entity == null || entity.world == null) {
             return FULL_LIGHT;
         }
-        int eye = entity.world.getCombinedLight(
-                new BlockPos(entity.posX, entity.posY + entity.getEyeHeight(), entity.posZ), 0);
-        int center = entity.world.getCombinedLight(
-                new BlockPos(entity.posX, entity.posY, entity.posZ), 0);
-        int above = entity.world.getCombinedLight(
-                new BlockPos(entity.posX, entity.posY + entity.getEyeHeight() + 2.0, entity.posZ), 0);
+        // Trilinearly interpolate the surrounding light field at fractional coordinates so the
+        // aircraft's own brightness changes smoothly as it flies rather than snapping block-by-block.
+        int eye = smoothLight(entity, entity.posX, entity.posY + entity.getEyeHeight(), entity.posZ);
+        int center = smoothLight(entity, entity.posX, entity.posY, entity.posZ);
+        int above = smoothLight(entity, entity.posX, entity.posY + entity.getEyeHeight() + 2.0, entity.posZ);
         int sky = Math.max(Math.max((eye >>> 20) & 0xF, (center >>> 20) & 0xF), (above >>> 20) & 0xF);
         int block = Math.max(Math.max((eye >>> 4) & 0xF, (center >>> 4) & 0xF), (above >>> 4) & 0xF);
         return (sky << 20) | (block << 4);
+    }
+
+    private static int smoothLight(VehicleEntity entity, double x, double y, double z) {
+        int x0 = net.minecraft.util.math.MathHelper.floor(x);
+        int y0 = net.minecraft.util.math.MathHelper.floor(y);
+        int z0 = net.minecraft.util.math.MathHelper.floor(z);
+        float fx = (float) (x - x0);
+        float fy = (float) (y - y0);
+        float fz = (float) (z - z0);
+        float sky = 0.0f;
+        float block = 0.0f;
+        for (int dx = 0; dx <= 1; dx++) {
+            float wx = dx == 0 ? 1.0f - fx : fx;
+            for (int dy = 0; dy <= 1; dy++) {
+                float wy = dy == 0 ? 1.0f - fy : fy;
+                for (int dz = 0; dz <= 1; dz++) {
+                    float w = wx * wy * (dz == 0 ? 1.0f - fz : fz);
+                    int packed = entity.world.getCombinedLight(
+                            new BlockPos(x0 + dx, y0 + dy, z0 + dz), 0);
+                    sky += ((packed >>> 20) & 0xF) * w;
+                    block += ((packed >>> 4) & 0xF) * w;
+                }
+            }
+        }
+        return (Math.round(sky) << 20) | (Math.round(block) << 4);
     }
 
     @FunctionalInterface

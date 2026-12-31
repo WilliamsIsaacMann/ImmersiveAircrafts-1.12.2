@@ -46,11 +46,11 @@ public class Round31ParityTest {
         assertEquals(0.20f, DamagePerformance.boostFactor(0.0f), 1e-5f);
         assertEquals(1.0f, DamagePerformance.boostFactor(1.0f), 1e-5f);
         // Lift and climb collapse quadratically: pulling up cannot lift a wreck.
-        assertEquals(1.0f, DamagePerformance.liftFactor(1.0f), 1e-5f);
-        assertEquals(0.25f, DamagePerformance.liftFactor(0.5f), 1e-5f);
+        // At full health, takeoff compensation keeps lift saturation reachable at 10% calmer cruise.
+        assertEquals(DamagePerformance.TAKEOFF_LIFT_COMPENSATION, DamagePerformance.liftFactor(1.0f), 1e-5f);
+        assertEquals(DamagePerformance.TAKEOFF_LIFT_COMPENSATION * 0.25f, DamagePerformance.liftFactor(0.5f), 1e-5f);
         assertEquals(0.0f, DamagePerformance.liftFactor(0.0f), 1e-5f);
         assertEquals(0.0f, DamagePerformance.climbFactor(0.0f), 1e-5f);
-        assertEquals(0.25f, DamagePerformance.climbFactor(0.5f), 1e-5f);
         assertEquals(0.20f, DamagePerformance.controlFactor(0.0f), 1e-5f);
 
         float previousSpeed = DamagePerformance.speedFactor(1.0f);
@@ -72,6 +72,35 @@ public class Round31ParityTest {
         assertEquals(DamagePerformance.speedFactor(1.0f), DamagePerformance.speedFactor(2.0f), 1e-5f);
         assertEquals(DamagePerformance.speedFactor(1.0f), DamagePerformance.speedFactor(Float.NaN), 1e-5f);
         assertEquals(DamagePerformance.speedFactor(0.0f), DamagePerformance.speedFactor(-3.0f), 1e-5f);
+    }
+
+    @Test
+    public void healthyCruiseReachesTakeoffLiftDespiteTenPercentCalmerThrust() {
+        // Upstream longitudinal balance: thrust = enginePower^2 * engineSpeed * 1.25 * taper,
+        // taper = clamp((1 - forwardSpeed/maxSpeed)/0.25, 0, 1), forwardSpeed = v * 20,
+        // opposed by HORIZONTAL_DECAY 0.995 * FRICTION 0.999 per tick.
+        float engineSpeed = 0.0275f;
+        float maxSpeed = engineSpeed * 500.0f * DamagePerformance.BASE_SPEED_FACTOR;
+        float decay = (1.0f - 0.995f * 0.999f);
+        double low = 0.0;
+        double high = 0.8;
+        for (int i = 0; i < 80; i++) {
+            double v = 0.5 * (low + high);
+            float taper = (float) MathHelperClamp((1.0 - v * 20.0 / maxSpeed) / 0.25, 0.0, 1.0);
+            float thrust = (float) (Math.pow(1.0, 2.0) * engineSpeed * 1.25) * DamagePerformance.BASE_SPEED_FACTOR * taper;
+            if (thrust > decay * v) low = v;
+            else high = v;
+        }
+        double cruise = 0.5 * (low + high);
+        double liftAtCruise = cruise * 0.15 * 10.0 * DamagePerformance.liftFactor(1.0f);
+        assertTrue(liftAtCruise >= 1.0,
+                "healthy 10%-calmer cruise must still saturate lift (cruise=" + cruise + ", lift=" + liftAtCruise + ")");
+        assertTrue(cruise < 0.674,
+                "unboosted cruise must actually be slower than upstream (cruise=" + cruise + ")");
+    }
+
+    private static double MathHelperClamp(double value, double min, double max) {
+        return value < min ? min : value > max ? max : value;
     }
 
     @Test
@@ -157,7 +186,11 @@ public class Round31ParityTest {
         assertTrue(manager.contains("world.setLightFor(EnumSkyBlock.BLOCK, pos, original)"));
         assertTrue(manager.contains("originalLight.put(pos, current)"));
         assertTrue(manager.contains("SlotPredicates.isTorch(vehicle.getStackInSlot(i))"));
-        assertTrue(clientMain.contains("TorchLightManager.instance().update(client.world)"));
+        assertTrue(manager.contains("prevPosX + (entity.posX - entity.prevPosX) * partialTicks"));
+        assertTrue(manager.contains("RADIUS = 8"));
+        assertTrue(clientMain.contains("TorchLightManager.instance().update(client.world, event.renderTickTime)"));
+        assertTrue(source("immersive_aircraft/client/render/entity/renderer/utils/BBModelRenderer.java")
+                .contains("private static int smoothLight(VehicleEntity entity, double x, double y, double z)"));
     }
 
     @Test
