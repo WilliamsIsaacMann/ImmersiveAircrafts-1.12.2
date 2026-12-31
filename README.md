@@ -6,7 +6,7 @@ A 1:1 Minecraft 1.12.2 Forge port of **the Biplane** from [Immersive Aircraft 1.
 
 | subsystem | upstream source | 1.12.2 port |
 |---|---|---|
-| Biplane definition (physics stats, inventory slots, weapon mounts, passenger seat, 14 bounding boxes, 2 wingtip trails) | `data/immersive_aircraft/aircraft/biplane.json` | copied **byte-for-byte**; parsed by `VehicleData` with identical field order/serialization |
+| Biplane definition (physics stats, inventory slots, weapon mounts, passenger seat, 14 bounding boxes, 2 wingtip trails) | `data/immersive_aircraft/aircraft/biplane.json` | upstream fields **byte-for-byte**, plus 3 extra upgrade slots and 1 torch slot (round 31); parsed by `VehicleData` with identical field order/serialization |
 | Structure / model | `assets/immersive_aircraft/objects/biplane.bbmodel` | copied **byte-for-byte**; rendered from the same mesh vertices/UVs/normals/bones/keyframe animations via `BBModel` + `BBModelRenderer` |
 | Textures | `textures/entity/biplane.png`, `textures/item/biplane.png`, `textures/entity/trail.png`, GUI/item textures | copied **byte-for-byte** |
 | Sounds | `sounds/{engine_start,propeller,repair_0..5,...}.ogg`, `sounds.json` | copied **byte-for-byte** (1.12.2 `sounds.json` category metadata added) |
@@ -40,6 +40,13 @@ category and their exact stat deltas loaded from `data/immersive_aircraft/aircra
 [CRAFTING_GUIDE.md](CRAFTING_GUIDE.md) lists all 40 recipes with exact grid patterns, smelting
 recipes, and the close 1.12.2 replacements used for the ingredients that do not exist in
 vanilla 1.12.2.
+
+## Speed, damage degradation, extra slots and torch light (round 31)
+
+- **Unboosted speed**: engine thrust, top speed and push thrust are multiplied by `0.90` (`DamagePerformance.BASE_SPEED_FACTOR`), 10% calmer than upstream; boost rockets keep their full healthy thrust.
+- **Progressive breakdown**: normalized vehicle health `1.0 -> 0.0` smoothly scales speed to `20%` of healthy speed (`0.90 -> 0.18`), lift/glide to `15%`, and yaw/pitch/roll authority to `35%` via pure `DamagePerformance` helpers in `AirplaneEntity`, `AircraftEntity` and `InventoryVehicleEntity`. Original upstream formulas, constants, particles and handling remain intact.
+- **Slots**: `biplane.json` keeps all 24 upstream slots at their exact indices and adds 3 upgrade slots (indices 24–26) plus a dedicated `torch` slot (index 27) accepting a vanilla `minecraft:torch` (stack up to 64).
+- **Torch as a real light source**: with a torch in the torch slot, `TorchLightManager` (client-only) writes real block-light values into the loaded chunk nibble arrays around the aircraft via `World.setLightFor(EnumSkyBlock.BLOCK, ...)` with radius 4 and falloff `14 - 2 * distance`, scheduling chunk render updates. Terrain, entities and the plane itself are lit by surrounding block light; original light values are saved and restored when the aircraft moves away or the torch is removed. No blocks are placed or changed in the world.
 
 ## Building / verification
 

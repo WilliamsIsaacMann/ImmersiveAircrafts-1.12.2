@@ -71,6 +71,9 @@ public final class SlotPredicates {
         if ("dye".equals(type)) {
             return stack -> stack != null && !stack.isEmpty() && stack.getItem() instanceof ItemDye;
         }
+        if ("torch".equals(type)) {
+            return stack -> matchesId(stack, "minecraft:torch");
+        }
         return stack -> true;
     }
 

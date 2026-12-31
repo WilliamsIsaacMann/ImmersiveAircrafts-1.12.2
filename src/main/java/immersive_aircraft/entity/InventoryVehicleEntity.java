@@ -4,6 +4,7 @@ import immersive_aircraft.ImmersiveAircraftMod;
 import immersive_aircraft.WeaponRegistry;
 import immersive_aircraft.config.Config;
 import immersive_aircraft.entity.inventory.SparseSimpleInventory;
+import immersive_aircraft.entity.misc.DamagePerformance;
 import immersive_aircraft.entity.inventory.VehicleInventoryDescription;
 import immersive_aircraft.entity.inventory.slots.SlotDescription;
 import immersive_aircraft.entity.misc.VehicleProperties;
@@ -219,7 +220,7 @@ public abstract class InventoryVehicleEntity extends DyeableVehicleEntity implem
         super.applyBoost();
 
         Vector3f direction = getForwardDirection();
-        float thrust = 0.05f * getBoost() / 100.0f;
+        float thrust = 0.05f * getBoost() / 100.0f * DamagePerformance.boostFactor(getHealth());
         motionX += direction.x * thrust;
         motionY += direction.y * thrust;
         motionZ += direction.z * thrust;

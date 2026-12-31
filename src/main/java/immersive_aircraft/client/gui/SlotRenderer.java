@@ -32,6 +32,7 @@ public class SlotRenderer {
         register("banner", new BasicRenderer(262, 22 * 3));
         register("dye", new BasicRenderer(262, 22 * 4));
         register("booster", new BasicRenderer(262, 22 * 5));
+        register("torch", new BasicRenderer(262, 22 * 6));
     }
 
     public static Renderer get(String type) {

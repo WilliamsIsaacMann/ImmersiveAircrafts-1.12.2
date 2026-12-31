@@ -46,7 +46,7 @@ public class TypedSlotDescription extends TooltippedSlotDescription {
     }
 
     private static int maxStackSizeFor(String type) {
-        if ("booster".equals(type)) return 64;
+        if ("booster".equals(type) || "torch".equals(type)) return 64;
         return 1;
     }
 

@@ -1,0 +1,127 @@
+package immersive_aircraft;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import immersive_aircraft.entity.inventory.VehicleInventoryDescription;
+import immersive_aircraft.entity.misc.DamagePerformance;
+import org.junit.jupiter.api.Test;
+
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** Guards progressive damage performance, 7 upgrade slots + torch slot and dynamic torch light. */
+public class Round31ParityTest {
+    private static String source(String relative) throws Exception {
+        return new String(Files.readAllBytes(Paths.get("src/main/java/" + relative)), StandardCharsets.UTF_8);
+    }
+
+    private static JsonObject biplaneJson() throws Exception {
+        try (InputStream in = Round31ParityTest.class.getResourceAsStream("/data/immersive_aircraft/aircraft/biplane.json")) {
+            assertNotNull(in, "biplane.json must be packaged");
+            return new JsonParser().parse(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
+        }
+    }
+
+    @Test
+    public void damagePerformanceIsTenPercentCalmerAndDecaysToTwentyPercent() {
+        assertEquals(0.90f, DamagePerformance.BASE_SPEED_FACTOR, 1e-5f);
+        assertEquals(0.20f, DamagePerformance.MIN_HEALTH_SPEED, 1e-5f);
+        assertEquals(0.15f, DamagePerformance.MIN_HEALTH_LIFT, 1e-5f);
+        assertEquals(0.35f, DamagePerformance.MIN_HEALTH_CONTROL, 1e-5f);
+
+        assertEquals(0.90f, DamagePerformance.speedFactor(1.0f), 1e-5f);
+        assertEquals(0.18f, DamagePerformance.speedFactor(0.0f), 1e-5f);
+        assertEquals(0.20f, DamagePerformance.boostFactor(0.0f), 1e-5f);
+        assertEquals(1.0f, DamagePerformance.boostFactor(1.0f), 1e-5f);
+        assertEquals(0.15f, DamagePerformance.liftFactor(0.0f), 1e-5f);
+        assertEquals(0.35f, DamagePerformance.controlFactor(0.0f), 1e-5f);
+
+        // Monotonic degradation from full health down to a wreck.
+        float previousSpeed = DamagePerformance.speedFactor(1.0f);
+        float previousLift = DamagePerformance.liftFactor(1.0f);
+        float previousControl = DamagePerformance.controlFactor(1.0f);
+        for (int i = 1; i <= 10; i++) {
+            float h = 1.0f - i / 10.0f;
+            float speed = DamagePerformance.speedFactor(h);
+            float lift = DamagePerformance.liftFactor(h);
+            float control = DamagePerformance.controlFactor(h);
+            assertTrue(speed < previousSpeed, "speed must degrade monotonically");
+            assertTrue(lift < previousLift, "lift must degrade monotonically");
+            assertTrue(control < previousControl, "control must degrade monotonically");
+            previousSpeed = speed;
+            previousLift = lift;
+            previousControl = control;
+        }
+        // Out-of-range / NaN health is clamped to the healthy end.
+        assertEquals(DamagePerformance.speedFactor(1.0f), DamagePerformance.speedFactor(2.0f), 1e-5f);
+        assertEquals(DamagePerformance.speedFactor(1.0f), DamagePerformance.speedFactor(Float.NaN), 1e-5f);
+        assertEquals(DamagePerformance.speedFactor(0.0f), DamagePerformance.speedFactor(-3.0f), 1e-5f);
+    }
+
+    @Test
+    public void aircraftPhysicsApplyDamagePerformanceWithoutReplacingUpstreamFormula() throws Exception {
+        String airplane = source("immersive_aircraft/entity/AirplaneEntity.java");
+        String aircraft = source("immersive_aircraft/entity/AircraftEntity.java");
+        String inventory = source("immersive_aircraft/entity/InventoryVehicleEntity.java");
+
+        assertTrue(airplane.contains("ENGINE_THRUST_SCALE = 1.25f"));
+        assertTrue(airplane.contains("ENGINE_SPEED_TO_MAX_SPEED = 500.0f"));
+        assertTrue(airplane.contains("DamagePerformance.speedFactor(getHealth())"));
+        assertTrue(airplane.contains("DamagePerformance.liftFactor(getHealth())"));
+        assertTrue(aircraft.contains("DamagePerformance.controlFactor(getHealth())"));
+        assertTrue(aircraft.contains("DamagePerformance.liftFactor(getHealth())"));
+        assertTrue(inventory.contains("float thrust = 0.05f * getBoost() / 100.0f * DamagePerformance.boostFactor(getHealth());"));
+    }
+
+    @Test
+    public void biplaneHasSevenUpgradeSlotsAndOneTorchSlot() throws Exception {
+        JsonArray slots = biplaneJson().getAsJsonArray("inventorySlots");
+        assertEquals(28, slots.size(), "24 upstream slots + 3 upgrades + 1 torch");
+        int upgrades = 0;
+        int torches = 0;
+        for (int i = 0; i < slots.size(); i++) {
+            String type = slots.get(i).getAsJsonObject().get("type").getAsString();
+            if ("upgrade".equals(type)) upgrades++;
+            if ("torch".equals(type)) torches++;
+        }
+        assertEquals(7, upgrades, "4 upstream upgrade slots + 3 new ones");
+        assertEquals(1, torches, "dedicated torch slot");
+        assertNotNull(VehicleInventoryDescription.SLOT_TYPES.get("torch"));
+        assertNotNull(VehicleInventoryDescription.SLOT_DECODER.get("torch"));
+        assertTrue(source("immersive_aircraft/entity/inventory/slots/SlotPredicates.java")
+                .contains("matchesId(stack, \"minecraft:torch\")"));
+        assertTrue(source("immersive_aircraft/entity/inventory/slots/TypedSlotDescription.java")
+                .contains("\"booster\".equals(type) || \"torch\".equals(type)"));
+        assertTrue(source("immersive_aircraft/client/gui/SlotRenderer.java").contains("register(\"torch\""));
+        String lang = new String(Files.readAllBytes(
+                Paths.get("src/main/resources/assets/immersive_aircraft/lang/en_us.lang")), StandardCharsets.UTF_8);
+        assertTrue(lang.contains("immersive_aircraft.slot.torch="));
+    }
+
+    @Test
+    public void torchUsesClientDynamicBlockLightWithRestore() throws Exception {
+        String manager = source("immersive_aircraft/client/TorchLightManager.java");
+        String clientMain = source("immersive_aircraft/ClientMain.java");
+        assertTrue(manager.contains("@SideOnly(Side.CLIENT)"));
+        assertTrue(manager.contains("world.setLightFor(EnumSkyBlock.BLOCK, pos, want)"));
+        assertTrue(manager.contains("world.setLightFor(EnumSkyBlock.BLOCK, pos, original)"));
+        assertTrue(manager.contains("originalLight.put(pos, current)"));
+        assertTrue(manager.contains("VehicleInventoryDescription.TORCH"));
+        assertTrue(clientMain.contains("TorchLightManager.instance().update(client.world)"));
+    }
+
+    @Test
+    public void rejectedCustomSmokeAndAerodynamicsAreAbsent() throws Exception {
+        String root = source("immersive_aircraft/Main.java");
+        assertFalse(root.contains("EngineSmoke"));
+        assertFalse(Files.exists(Paths.get("src/main/java/immersive_aircraft/entity/misc/Aerodynamics.java")));
+        assertFalse(Files.exists(Paths.get("src/main/java/immersive_aircraft/client/particle/EngineSmokeParticle.java")));
+        assertFalse(source("immersive_aircraft/entity/VehicleEntity.java").contains("healthSpeed"));
+    }
+}

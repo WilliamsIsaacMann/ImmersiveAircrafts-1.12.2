@@ -62,12 +62,13 @@ public class VehicleDataParityTest {
     }
 
     @Test
-    public void biplaneInventorySlotsMatchUpstream() throws Exception {
+    public void biplaneInventorySlotsMatchUpstreamPlusThreeUpgradesAndTorch() throws Exception {
         VehicleData data = new VehicleData(readJson("/data/immersive_aircraft/aircraft/biplane.json"));
         VehicleInventoryDescription inventory = data.getInventoryDescription();
-        assertEquals(24, inventory.getInventorySize());
-        assertEquals(7, inventory.getLastSyncIndex());
-        assertEquals(90, inventory.getHeight());
+        // Upstream 24 slots plus 3 extra upgrade slots and 1 dedicated torch slot.
+        assertEquals(28, inventory.getInventorySize());
+        assertEquals(27, inventory.getLastSyncIndex());
+        assertEquals(108, inventory.getHeight());
 
         List<SlotDescription> slots = inventory.getSlots();
         assertSlot(slots.get(0), "booster", 0, 17, 66);
@@ -79,9 +80,14 @@ public class VehicleDataParityTest {
         assertSlot(slots.get(6), "upgrade", 6, 72, 68);
         assertSlot(slots.get(7), "boiler", 7, 17, 40);
         assertEquals(16, inventory.getSlots("inventory").size());
-        assertEquals(4, inventory.getSlots("upgrade").size());
+        assertEquals(7, inventory.getSlots("upgrade").size());
+        assertEquals(1, inventory.getSlots("torch").size());
         assertSlot(inventory.getSlots("inventory").get(0), "inventory", 8, 98, 18);
         assertSlot(inventory.getSlots("inventory").get(15), "inventory", 23, 152, 72);
+        assertSlot(slots.get(24), "upgrade", 24, 50, 90);
+        assertSlot(slots.get(25), "upgrade", 25, 72, 90);
+        assertSlot(slots.get(26), "upgrade", 26, 94, 90);
+        assertSlot(slots.get(27), "torch", 27, 17, 90);
     }
 
     private static void assertSlot(SlotDescription slot, String type, int index, int x, int y) {

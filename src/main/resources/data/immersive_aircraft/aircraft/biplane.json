@@ -27,7 +27,11 @@
     {"type": "upgrade", "x": 50, "y": 68},
     {"type": "upgrade", "x": 72, "y": 68},
     {"type": "boiler", "x": 17, "y": 40},
-    {"type": "inventory", "x": 98, "y": 18, "cols": 4, "rows": 4}
+    {"type": "inventory", "x": 98, "y": 18, "cols": 4, "rows": 4},
+    {"type": "upgrade", "x": 50, "y": 90},
+    {"type": "upgrade", "x": 72, "y": 90},
+    {"type": "upgrade", "x": 94, "y": 90},
+    {"type": "torch", "x": 17, "y": 90}
   ],
   "weaponMounts": [
     {

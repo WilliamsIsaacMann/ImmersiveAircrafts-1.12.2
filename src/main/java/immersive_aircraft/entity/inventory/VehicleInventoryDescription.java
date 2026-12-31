@@ -96,6 +96,8 @@ public class VehicleInventoryDescription {
     public static final String BANNER = registerSlotType("banner", TypedSlotDescription::new, TypedSlotDescription::new);
     public static final String DYE = registerSlotType("dye", TypedSlotDescription::new, TypedSlotDescription::new);
     public static final String INGREDIENT = registerSlotType("ingredient", IngredientSlotDescription::new, IngredientSlotDescription::new);
+    /** Dedicated vanilla torch slot; a torch here emits dynamic block light around the aircraft. */
+    public static final String TORCH = registerSlotType("torch", TypedSlotDescription::new, TypedSlotDescription::new);
 
     final HashMap<String, List<SlotDescription>> slotMap = new HashMap<>();
     final List<SlotDescription> slots = new LinkedList<>();

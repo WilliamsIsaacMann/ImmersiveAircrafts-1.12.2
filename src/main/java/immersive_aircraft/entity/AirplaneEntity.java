@@ -2,6 +2,7 @@ package immersive_aircraft.entity;
 
 import immersive_aircraft.client.AircraftInput;
 import immersive_aircraft.client.KeyBindings;
+import immersive_aircraft.entity.misc.DamagePerformance;
 import immersive_aircraft.item.upgrade.VehicleStat;
 import immersive_aircraft.util.math.Vector3f;
 import net.minecraft.util.math.MathHelper;
@@ -51,7 +52,8 @@ public abstract class AirplaneEntity extends AircraftEntity {
         double forwardSpeed = Math.max(0.0, direction.dotProduct(velocity));
         Vec3d normalized = velocity.lengthSquared() > 1.0E-7 ? velocity.normalize() : Vec3d.ZERO;
         double alignment = MathHelper.clamp(direction.dotProduct(normalized), 0.0, 1.0);
-        return Math.min(1.0, forwardSpeed * getProperties().get(VehicleStat.LIFT) * 10.0 * speedFactor) * alignment;
+        return Math.min(1.0, forwardSpeed * getProperties().get(VehicleStat.LIFT) * 10.0 * speedFactor)
+                * alignment * DamagePerformance.liftFactor(getHealth());
     }
 
     protected float getBrakeFactor() {
@@ -89,10 +91,11 @@ public abstract class AirplaneEntity extends AircraftEntity {
 
         Vector3f direction = getForwardDirection();
 
-        // speed
+        // speed (10% calmer unboosted baseline, decaying smoothly with damage to 20% at zero health)
+        float performance = DamagePerformance.speedFactor(getHealth());
         float engineSpeed = getProperties().get(VehicleStat.ENGINE_SPEED);
-        float thrust = (float) (Math.pow(getEnginePower(), 2.0) * engineSpeed * ENGINE_THRUST_SCALE);
-        float maxSpeed = engineSpeed * ENGINE_SPEED_TO_MAX_SPEED;
+        float thrust = (float) (Math.pow(getEnginePower(), 2.0) * engineSpeed * ENGINE_THRUST_SCALE) * performance;
+        float maxSpeed = engineSpeed * ENGINE_SPEED_TO_MAX_SPEED * performance;
         if (maxSpeed > 0.0f) {
             double forwardSpeed = Math.max(0.0,
                     new Vec3d(motionX, motionY, motionZ).dotProduct(toVec3d(direction))) * 20.0;
@@ -104,7 +107,7 @@ public abstract class AirplaneEntity extends AircraftEntity {
         if (onGround && getEngineTarget() < 1.0) {
             thrust = getProperties().get(VehicleStat.PUSH_SPEED)
                     / (1.0f + (float) new Vec3d(motionX, motionY, motionZ).length() * 5.0f)
-                    * pressingInterpolatedZ.getSmooth() * (1.0f - getEnginePower());
+                    * pressingInterpolatedZ.getSmooth() * (1.0f - getEnginePower()) * performance;
         }
 
         // accelerate

@@ -1,6 +1,7 @@
 package immersive_aircraft.entity;
 
 import immersive_aircraft.config.Config;
+import immersive_aircraft.entity.misc.DamagePerformance;
 import immersive_aircraft.entity.misc.Trail;
 import immersive_aircraft.entity.misc.TrailDescriptor;
 import immersive_aircraft.item.upgrade.VehicleStat;
@@ -70,7 +71,7 @@ public abstract class AircraftEntity extends EngineVehicle {
             setZRot(roll * 0.9f);
         } else {
             setZRot(-pressingInterpolatedX.getSmooth() * getProperties().get(VehicleStat.ROLL_FACTOR)
-                    * (1.0f - inWaterLevel));
+                    * (1.0f - inWaterLevel) * DamagePerformance.controlFactor(getHealth()));
         }
 
         if (Double.isNaN(motionX) || Double.isNaN(motionY) || Double.isNaN(motionZ)) {
@@ -119,7 +120,8 @@ public abstract class AircraftEntity extends EngineVehicle {
     }
 
     protected double getGlideAcceleration(Vec3d direction, double heightDifference) {
-        return heightDifference * getProperties().get(VehicleStat.GLIDE_FACTOR) * (1.0 - Math.abs(direction.y));
+        return heightDifference * getProperties().get(VehicleStat.GLIDE_FACTOR)
+                * (1.0 - Math.abs(direction.y)) * DamagePerformance.liftFactor(getHealth());
     }
 
     @Override
@@ -131,10 +133,11 @@ public abstract class AircraftEntity extends EngineVehicle {
 
     @Override
     protected void updateController() {
-        setYRot(rotationYaw - getProperties().get(VehicleStat.YAW_SPEED) * pressingInterpolatedX.getSmooth());
+        float control = DamagePerformance.controlFactor(getHealth());
+        setYRot(rotationYaw - getProperties().get(VehicleStat.YAW_SPEED) * pressingInterpolatedX.getSmooth() * control);
 
         if (!onGround) {
-            setXRot(rotationPitch + getProperties().get(VehicleStat.PITCH_SPEED) * pressingInterpolatedZ.getSmooth());
+            setXRot(rotationPitch + getProperties().get(VehicleStat.PITCH_SPEED) * pressingInterpolatedZ.getSmooth() * control);
         }
         setXRot(rotationPitch * (1.0f - getProperties().getAdditive(VehicleStat.STABILIZER)));
     }

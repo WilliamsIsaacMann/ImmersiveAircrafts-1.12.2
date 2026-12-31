@@ -4,6 +4,7 @@ import immersive_aircraft.client.AircraftInput;
 import immersive_aircraft.client.KeyBindings;
 import immersive_aircraft.client.MouseFlight;
 import immersive_aircraft.client.OverlayRenderer;
+import immersive_aircraft.client.TorchLightManager;
 import immersive_aircraft.client.gui.GuiVehicle;
 import immersive_aircraft.client.hud.HudCanvas;
 import immersive_aircraft.client.render.entity.renderer.BiplaneEntityRenderer;
@@ -268,6 +269,7 @@ public class ClientMain extends ServerMain {
                 return;
             }
             lastTime = client.world.getTotalWorldTime();
+            TorchLightManager.instance().update(client.world);
 
             // Toggle view when entering a vehicle
             if (Config.getInstance().separateCamera) {
