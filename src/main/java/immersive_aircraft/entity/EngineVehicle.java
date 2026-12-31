@@ -339,7 +339,10 @@ public abstract class EngineVehicle extends InventoryVehicleEntity {
     }
 
     public void emitSmokeParticle(float x, float y, float z, float nx, float ny, float nz) {
-        if (!isWithinParticleRange() || !world.isRemote) {
+        // 1.12.2 WorldClient.tickEntities already limits ticking to loaded entities, so
+        // upstream's camera-range gate is redundant here and silently suppressed smoke
+        // whenever the player stood >32 blocks from a damaged/running biplane.
+        if (!world.isRemote) {
             return;
         }
 

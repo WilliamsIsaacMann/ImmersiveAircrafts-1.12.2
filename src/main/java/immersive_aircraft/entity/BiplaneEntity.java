@@ -8,6 +8,8 @@ import net.minecraft.world.World;
 
 /** The Biplane: exact upstream trail width, alternating smoke emitters, zoom 3.0. */
 public class BiplaneEntity extends AirplaneEntity {
+    private static boolean loggedSmokeTelemetry = false;
+
     public BiplaneEntity(World world) {
         super(world, true);
     }
@@ -26,6 +28,12 @@ public class BiplaneEntity extends AirplaneEntity {
     @Override
     public void tick() {
         super.tick();
+
+        if (!loggedSmokeTelemetry) {
+            loggedSmokeTelemetry = true;
+            Main.LOGGER.info("[immersive_aircraft] biplane smoke telemetry: pos=({:.1f},{:.1f},{:.1f}) health={:.2f} power={:.2f} start<=70% critical<=20% emitter={}",
+                    posX, posY, posZ, getHealth(), getEnginePower(), Main.engineSmokeEmitter != null);
+        }
 
         float sign = ticksExisted % 2 == 0 ? -1.0f : 1.0f;
         emitSmokeParticle(0.325f * sign, 0.5f, 0.8f, 0.2f * sign, 0.0f, 0.0f);

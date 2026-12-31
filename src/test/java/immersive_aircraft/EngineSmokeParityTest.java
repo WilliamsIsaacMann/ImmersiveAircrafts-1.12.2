@@ -112,5 +112,7 @@ public class EngineSmokeParityTest {
         assertTrue(vehicle.contains("health <= EngineVehicle.SMOKE_CRITICAL_HEALTH"));
         assertTrue(biplane.contains("getHealth() <= EngineVehicle.SMOKE_CRITICAL_HEALTH"),
                 "Critical health must emit from both exhausts continuously");
+        assertFalse(engine.contains("if (!isWithinParticleRange()"),
+                "1.12.2 WorldClient.tickEntities already restricts ticking to loaded entities");
     }
 }
