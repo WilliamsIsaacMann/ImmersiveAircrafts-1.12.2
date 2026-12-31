@@ -185,8 +185,7 @@ public class BBModelRenderer {
         float previousAlphaRef = GL11.glGetFloat(GL11.GL_ALPHA_TEST_REF);
         // LWJGL2 BufferChecks.checkBuffer requires a DIRECT buffer with >= 16
         // remaining floats for ANY glGetFloat query, even GL_CURRENT_COLOR
-        // (which writes only 4). FloatBuffer.allocate is heap-based and throws
-        // heap buffers are rejected.
+        // (which writes only 4); heap buffers are rejected.
         java.nio.FloatBuffer colorBuf = org.lwjgl.BufferUtils.createFloatBuffer(16);
         GL11.glGetFloat(GL11.GL_CURRENT_COLOR, colorBuf);
         colorBuf.rewind();
