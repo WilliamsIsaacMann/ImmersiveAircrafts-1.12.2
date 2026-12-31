@@ -2,6 +2,7 @@ package immersive_aircraft;
 
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.World;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -18,6 +19,9 @@ public final class Main {
     public static CameraGetter cameraGetter = () -> Vec3d.ZERO;
     public static FirstPersonGetter firstPersonGetter = () -> false;
     public static DebouncingGetter debouncingGetter = key -> false;
+    /** Client-only CBC engine smoke hook; no client classes are referenced from common entity code. */
+    public static EngineSmokeEmitter engineSmokeEmitter = (world, x, y, z, vx, vy, vz, scale, darkness) -> {
+    };
 
     public static float frameTime = 0.0f;
 
@@ -43,5 +47,11 @@ public final class Main {
 
     public interface DebouncingGetter {
         boolean is(Key keybinding);
+    }
+
+    /** Spawns a CBC-textured engine smoke puff on the client (NO-OP on dedicated servers). */
+    public interface EngineSmokeEmitter {
+        void spawn(World world, double x, double y, double z,
+                   double vx, double vy, double vz, float scale, float darkness);
     }
 }

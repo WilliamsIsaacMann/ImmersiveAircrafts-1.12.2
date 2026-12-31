@@ -88,6 +88,7 @@ public class ClientMain extends ServerMain {
         Main.cameraGetter = ActiveRenderInfo::getCameraPosition;
         Main.firstPersonGetter = () -> Minecraft.getMinecraft().gameSettings.thirdPersonView == 0;
         Main.debouncingGetter = KeyBindings::debounce;
+        immersive_aircraft.client.particle.EngineSmokeClient.install();
     }
 
     @Override

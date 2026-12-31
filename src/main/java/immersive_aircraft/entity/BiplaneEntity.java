@@ -31,6 +31,16 @@ public class BiplaneEntity extends AirplaneEntity {
         emitSmokeParticle(0.325f * sign, 0.5f, 0.8f, 0.2f * sign, 0.0f, 0.0f);
     }
 
+    /** Broken/damaged biplane: thick CBC-textured smoke from both engine exhausts, never fire. */
+    @Override
+    public void emitDamageSmoke() {
+        float sign = ticksExisted % 2 == 0 ? -1.0f : 1.0f;
+        emitSmokeParticle(0.325f * sign, 0.5f, 0.8f, 0.2f * sign, 0.0f, 0.0f);
+        if (getHealth() < 0.6f) {
+            emitSmokeParticle(0.325f * -sign, 0.5f, 0.8f, 0.2f * -sign, 0.0f, 0.0f);
+        }
+    }
+
     @Override
     public double getZoom() {
         return 3.0;

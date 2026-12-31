@@ -219,7 +219,9 @@ public abstract class InventoryVehicleEntity extends DyeableVehicleEntity implem
         super.applyBoost();
 
         Vector3f direction = getForwardDirection();
-        float thrust = 0.05f * getBoost() / 100.0f;
+        // Fixed rocket motor thrust (longer firework = longer burn, not stronger thrust);
+        // enforces the ~70-block fastest takeoff even when stacking multiple boosters.
+        float thrust = immersive_aircraft.entity.misc.Aerodynamics.boostThrust(getBoost());
         motionX += direction.x * thrust;
         motionY += direction.y * thrust;
         motionZ += direction.z * thrust;

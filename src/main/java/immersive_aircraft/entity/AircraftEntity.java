@@ -1,6 +1,7 @@
 package immersive_aircraft.entity;
 
 import immersive_aircraft.config.Config;
+import immersive_aircraft.entity.misc.Aerodynamics;
 import immersive_aircraft.entity.misc.Trail;
 import immersive_aircraft.entity.misc.TrailDescriptor;
 import immersive_aircraft.item.upgrade.VehicleStat;
@@ -101,7 +102,7 @@ public abstract class AircraftEntity extends EngineVehicle {
         Vec3d velocity = new Vec3d(motionX, motionY, motionZ);
         double drag = Math.abs(direction.dotProduct(velocity.normalize()));
         Vec3d norm = velocity.normalize();
-        float lift = getLiftFactor(direction);
+        float lift = getSteeringFactor(direction);
         Vec3d steered = new Vec3d(
                 norm.x + (direction.x - norm.x) * lift,
                 norm.y + (direction.y - norm.y) * lift,
@@ -118,15 +119,69 @@ public abstract class AircraftEntity extends EngineVehicle {
         return getProperties().get(VehicleStat.LIFT);
     }
 
+    /** Fraction of lift-to-weight available for steering velocity toward the nose. */
+    protected float getSteeringFactor(Vec3d direction) {
+        return getLiftFactor(direction);
+    }
+
+    /** Aerodynamic lift-to-weight ratio, used for ground rolling resistance. */
+    protected float getLiftRatio() {
+        return 0.0f;
+    }
+
     protected double getGlideAcceleration(Vec3d direction, double heightDifference) {
         return heightDifference * getProperties().get(VehicleStat.GLIDE_FACTOR) * (1.0 - Math.abs(direction.y));
     }
 
     @Override
     protected float getGroundDecay() {
-        float gravity = MathHelper.clamp((float) getGravity() / 0.04f, 0.0f, 1.0f);
-        float upgrade = Math.min(1.0f, getProperties().get(VehicleStat.ACCELERATION) * 0.5f);
-        return (super.getGroundDecay() * gravity + (1.0f - gravity)) * (1.0f - upgrade) + upgrade;
+        return Aerodynamics.groundDecay(getLiftRatio());
+    }
+
+    /**
+     * 1.12.2 friction integration: on the ground, rolling resistance vanishes as lift
+     * approaches weight; in free air, linear damping is kept tiny so quadratic
+     * aerodynamic drag governs glide and top speed (instead of upstream's 0.995
+     * per-tick linear decay, which dominated all aerodynamic forces).
+     */
+    @Override
+    protected void applyFriction() {
+        Vec3d velocity = new Vec3d(motionX, motionY, motionZ);
+        float gravity = (float) getGravity();
+        if (isInLava()) {
+            gravity *= 0.125f;
+            float decay = getLavaDecay();
+            motionX = velocity.x * decay * getProperties().get(VehicleStat.HORIZONTAL_DECAY);
+            motionY = velocity.y * decay * getProperties().get(VehicleStat.VERTICAL_DECAY) - gravity;
+            motionZ = velocity.z * decay * getProperties().get(VehicleStat.HORIZONTAL_DECAY);
+        } else if (inWater) {
+            gravity *= 0.25f;
+            float decay = getWaterDecay();
+            motionX = velocity.x * decay * getProperties().get(VehicleStat.HORIZONTAL_DECAY);
+            motionY = velocity.y * decay * getProperties().get(VehicleStat.VERTICAL_DECAY) - gravity;
+            motionZ = velocity.z * decay * getProperties().get(VehicleStat.HORIZONTAL_DECAY);
+        } else if (onGround) {
+            float decay = isBeingRidden() ? getGroundDecay() : 0.75f;
+            float hd = getProperties().get(VehicleStat.HORIZONTAL_DECAY);
+            float vd = getProperties().get(VehicleStat.VERTICAL_DECAY);
+            motionX = velocity.x * decay * hd;
+            motionY = velocity.y * decay * vd - gravity;
+            motionZ = velocity.z * decay * hd;
+        } else {
+            float air = Aerodynamics.AIR_LINEAR_DECAY;
+            motionX = velocity.x * air;
+            motionY = velocity.y * air - gravity;
+            motionZ = velocity.z * air;
+        }
+
+        float decay = onGround ? getGroundDecay() : 1.0f;
+        float rf = decay * getProperties().get(VehicleStat.ROTATION_DECAY);
+        pressingInterpolatedX.decay(0.0f, 1.0f - rf);
+        pressingInterpolatedZ.decay(0.0f, 1.0f - rf);
+    }
+
+    /** Hook for aerodynamic forces (lift, quadratic drag, rolling resistance). */
+    protected void applyAerodynamics(Vec3d direction) {
     }
 
     @Override
@@ -157,6 +212,8 @@ public abstract class AircraftEntity extends EngineVehicle {
         convertPower(forward);
 
         applyFriction();
+
+        applyAerodynamics(forward);
 
         if (onGround) {
             setXRot((rotationPitch + getProperties().get(VehicleStat.GROUND_PITCH)) * 0.9f

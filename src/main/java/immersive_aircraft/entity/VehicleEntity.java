@@ -686,20 +686,28 @@ public abstract class VehicleEntity extends Entity {
         return Config.getInstance().defaultCanEnter;
     }
 
+    /**
+     * Damaged airframe smoke. Subclasses with known exhaust pipes override this
+     * to emit thick CBC-textured smoke from the engine instead of vanilla fire.
+     */
+    public void emitDamageSmoke() {
+        if (!world.isRemote) {
+            return;
+        }
+        List<AxisAlignedBB> shapes = getShapes();
+        AxisAlignedBB shape = shapes.get(rand.nextInt(shapes.size()));
+        Vec3d center = shape.getCenter();
+        double px = center.x + (shape.maxX - shape.minX) * (rand.nextDouble() - 0.5) * 1.5;
+        double py = center.y + (shape.maxY - shape.minY) * (rand.nextDouble() - 0.5) * 1.5;
+        double pz = center.z + (shape.maxZ - shape.minZ) * (rand.nextDouble() - 0.5) * 1.5;
+        Vec3d speed = getSpeedVector();
+        Main.engineSmokeEmitter.spawn(world, px, py, pz, speed.x, speed.y, speed.z,
+                1.3f + (1.0f - getHealth()) * 0.8f, 0.55f);
+    }
+
     private void tickDamageParticles() {
         if (world.isRemote && rand.nextFloat() > getHealth()) {
-            List<AxisAlignedBB> shapes = getShapes();
-            AxisAlignedBB shape = shapes.get(rand.nextInt(shapes.size()));
-            Vec3d center = shape.getCenter();
-            double px = center.x + (shape.maxX - shape.minX) * (rand.nextDouble() - 0.5) * 1.5;
-            double py = center.y + (shape.maxY - shape.minY) * (rand.nextDouble() - 0.5) * 1.5;
-            double pz = center.z + (shape.maxZ - shape.minZ) * (rand.nextDouble() - 0.5) * 1.5;
-
-            Vec3d speed = getSpeedVector();
-            world.spawnParticle(EnumParticleTypes.SMOKE_NORMAL, px, py, pz, speed.x, speed.y, speed.z);
-            if (getHealth() < 0.5) {
-                world.spawnParticle(EnumParticleTypes.FLAME, px, py, pz, speed.x, speed.y, speed.z);
-            }
+            emitDamageSmoke();
         }
 
         if (isInWater() && drowning < 200) {

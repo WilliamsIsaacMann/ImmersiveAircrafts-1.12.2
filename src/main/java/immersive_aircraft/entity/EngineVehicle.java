@@ -22,7 +22,6 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.datasync.DataParameter;
 import net.minecraft.network.datasync.DataSerializers;
 import net.minecraft.network.datasync.EntityDataManager;
-import net.minecraft.util.EnumParticleTypes;
 import net.minecraft.util.SoundEvent;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
@@ -342,19 +341,18 @@ public abstract class EngineVehicle extends InventoryVehicleEntity {
         Matrix3f normalTransform = getVehicleNormalTransform();
 
         float power = getEnginePower();
-        if (power > 0.05) {
-            for (int i = 0; i < 1 + engineSpinUpStrength * 4; i++) {
+        float damage = Math.max(0.0f, 1.0f - getHealth());
+        if (power > 0.05f || damage > 0.1f) {
+            int count = 1 + (int) (engineSpinUpStrength * 4.0f + damage * 3.0f);
+            for (int i = 0; i < count; i++) {
                 Vector4f p = transformPosition(transform, x, y, z);
                 Vector3f vel = transformVector(normalTransform, nx, ny, nz);
                 Vec3d velocity = new Vec3d(motionX, motionY, motionZ);
-                if (rand.nextFloat() < engineSpinUpStrength * 0.1) {
-                    vel.mul(0.5f);
-                    world.spawnParticle(EnumParticleTypes.FLAME, p.x, p.y, p.z,
-                            vel.x + velocity.x, vel.y + velocity.y, vel.z + velocity.z);
-                } else {
-                    world.spawnParticle(EnumParticleTypes.SMOKE_NORMAL, p.x, p.y, p.z,
-                            vel.x + velocity.x, vel.y + velocity.y, vel.z + velocity.z);
-                }
+                float scale = 0.8f + damage * 1.4f + rand.nextFloat() * 0.5f;
+                float darkness = 0.75f - damage * 0.30f;
+                Main.engineSmokeEmitter.spawn(world, p.x, p.y, p.z,
+                        vel.x + velocity.x, vel.y + velocity.y, vel.z + velocity.z,
+                        scale, darkness);
             }
         }
     }
