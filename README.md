@@ -51,7 +51,9 @@ frames from CreateBigCannonsTNT (MIT assets by asd.itamio) are copied verbatim i
 `EngineSmokeParticle` (momentum drag, heat buoyancy, turbulence, 40% alpha hold then fade,
 slow expansion, night visibility boost). Frames run 4..9 (dark warm exhaust to cool gray
 smoke) so a damaged or broken biplane never emits `FLAME` particles; smoke comes from the
-engine exhausts. All client-only references stay behind `Main.EngineSmokeEmitter` so
+engine exhausts. Damage smoke starts at **70% health** (`SMOKE_START_HEALTH`), thickens as
+health falls, and at **20% health or below** (`SMOKE_CRITICAL_HEALTH`) pours continuously
+from both exhausts regardless of whether the engine is running. All client-only references stay behind `Main.EngineSmokeEmitter` so
 dedicated-server `SideTransformer` is unaffected.
 
 ## Building / verification

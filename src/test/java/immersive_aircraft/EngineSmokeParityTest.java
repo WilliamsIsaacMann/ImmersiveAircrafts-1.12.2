@@ -96,4 +96,21 @@ public class EngineSmokeParityTest {
         assertFalse(engine.contains("EnumParticleTypes.SMOKE_NORMAL"),
                 "Engine smoke must use the CBC textures");
     }
+
+    @Test
+    public void damageSmokeStartsAt70PercentAndIsContinuousAt20Percent() throws IOException {
+        String engine = readSource("/immersive_aircraft/entity/EngineVehicle.java");
+        String vehicle = readSource("/immersive_aircraft/entity/VehicleEntity.java");
+        String biplane = readSource("/immersive_aircraft/entity/BiplaneEntity.java");
+
+        assertTrue(engine.contains("SMOKE_START_HEALTH = 0.70f"));
+        assertTrue(engine.contains("SMOKE_CRITICAL_HEALTH = 0.20f"));
+        assertTrue(engine.contains("health <= SMOKE_START_HEALTH"));
+        assertTrue(engine.contains("health <= SMOKE_CRITICAL_HEALTH")
+                && engine.contains("if (power > 0.05f || critical || damagedSmoke)"));
+        assertTrue(vehicle.contains("health <= EngineVehicle.SMOKE_START_HEALTH"));
+        assertTrue(vehicle.contains("health <= EngineVehicle.SMOKE_CRITICAL_HEALTH"));
+        assertTrue(biplane.contains("getHealth() <= EngineVehicle.SMOKE_CRITICAL_HEALTH"),
+                "Critical health must emit from both exhausts continuously");
+    }
 }

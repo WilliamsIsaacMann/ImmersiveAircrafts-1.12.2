@@ -36,6 +36,11 @@ import java.util.List;
  * Simulated engine behavior, ported from upstream EngineVehicle.
  */
 public abstract class EngineVehicle extends InventoryVehicleEntity {
+    /** Damage smoke starts at 70% health (1.0 = pristine, 0.0 = broken). */
+    public static final float SMOKE_START_HEALTH = 0.70f;
+    /** At or below 20% health the engine emits thick smoke continuously, even with the engine off. */
+    public static final float SMOKE_CRITICAL_HEALTH = 0.20f;
+
     protected static final DataParameter<Float> ENGINE = EntityDataManager.createKey(EngineVehicle.class, DataSerializers.FLOAT);
     private static final DataParameter<Float> UTILIZATION = EntityDataManager.createKey(EngineVehicle.class, DataSerializers.FLOAT);
     private static final DataParameter<Boolean> LOW_ON_FUEL = EntityDataManager.createKey(EngineVehicle.class, DataSerializers.BOOLEAN);
@@ -342,14 +347,20 @@ public abstract class EngineVehicle extends InventoryVehicleEntity {
         Matrix3f normalTransform = getVehicleNormalTransform();
 
         float power = getEnginePower();
-        float damage = Math.max(0.0f, 1.0f - getHealth());
-        if (power > 0.05f || damage > 0.1f) {
-            int count = 2 + (int) (engineSpinUpStrength * 5.0f + damage * 4.0f);
+        float health = getHealth();
+        float damage = Math.max(0.0f, 1.0f - health);
+        boolean critical = health <= SMOKE_CRITICAL_HEALTH;
+        // Damage smoke begins at 70% health and thickens toward 20%; at or below
+        // 20% health the engine emits continuously regardless of engine power.
+        boolean damagedSmoke = health <= SMOKE_START_HEALTH
+                && (critical || rand.nextFloat() > health);
+        if (power > 0.05f || critical || damagedSmoke) {
+            int count = (critical ? 6 : 2) + (int) (engineSpinUpStrength * 5.0f + damage * 4.0f);
             for (int i = 0; i < count; i++) {
                 Vector4f p = transformPosition(transform, x, y, z);
                 Vector3f vel = transformVector(normalTransform, nx, ny, nz);
                 Vec3d velocity = new Vec3d(motionX, motionY, motionZ);
-                float scale = 2.4f + damage * 1.6f + rand.nextFloat() * 0.8f;
+                float scale = (critical ? 3.2f : 2.4f) + damage * 1.6f + rand.nextFloat() * 0.8f;
                 float darkness = 0.95f - damage * 0.08f;
                 Main.engineSmokeEmitter.spawn(world, p.x, p.y, p.z,
                         vel.x + velocity.x, vel.y + velocity.y, vel.z + velocity.z,

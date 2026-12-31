@@ -29,6 +29,10 @@ public class BiplaneEntity extends AirplaneEntity {
 
         float sign = ticksExisted % 2 == 0 ? -1.0f : 1.0f;
         emitSmokeParticle(0.325f * sign, 0.5f, 0.8f, 0.2f * sign, 0.0f, 0.0f);
+        // Below 20% health both exhausts pour continuous engine smoke, even if off.
+        if (getHealth() <= EngineVehicle.SMOKE_CRITICAL_HEALTH) {
+            emitSmokeParticle(0.325f * -sign, 0.5f, 0.8f, 0.2f * -sign, 0.0f, 0.0f);
+        }
     }
 
     /** Broken/damaged biplane: thick CBC-textured smoke from both engine exhausts, never fire. */
