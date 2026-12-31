@@ -1,7 +1,6 @@
 package immersive_aircraft.entity;
 
 import immersive_aircraft.config.Config;
-import immersive_aircraft.entity.misc.Aerodynamics;
 import immersive_aircraft.entity.misc.Trail;
 import immersive_aircraft.entity.misc.TrailDescriptor;
 import immersive_aircraft.item.upgrade.VehicleStat;
@@ -25,13 +24,6 @@ import java.util.List;
 public abstract class AircraftEntity extends EngineVehicle {
     protected double lastY;
     public float inWaterLevel;
-
-    /** Gradual, rate-limited pilot control state and takeoff climb-out lock. */
-    private float yawInputSmoothed;
-    private float pitchInputSmoothed;
-    private float takeoffGroundY = Float.NaN;
-    private boolean takeoffClimbComplete = true;
-    private boolean takeoffClimbActive = false;
 
     public AircraftEntity(World world, boolean canExplodeOnCrash) {
         super(world, canExplodeOnCrash);
@@ -109,7 +101,7 @@ public abstract class AircraftEntity extends EngineVehicle {
         Vec3d velocity = new Vec3d(motionX, motionY, motionZ);
         double drag = Math.abs(direction.dotProduct(velocity.normalize()));
         Vec3d norm = velocity.normalize();
-        float lift = getSteeringFactor(direction);
+        float lift = getLiftFactor(direction);
         Vec3d steered = new Vec3d(
                 norm.x + (direction.x - norm.x) * lift,
                 norm.y + (direction.y - norm.y) * lift,
@@ -126,125 +118,25 @@ public abstract class AircraftEntity extends EngineVehicle {
         return getProperties().get(VehicleStat.LIFT);
     }
 
-    /** Fraction of lift-to-weight available for steering velocity toward the nose. */
-    protected float getSteeringFactor(Vec3d direction) {
-        return getLiftFactor(direction);
-    }
-
-    /** Aerodynamic lift-to-weight ratio, used for ground rolling resistance. */
-    protected float getLiftRatio() {
-        return 0.0f;
-    }
-
     protected double getGlideAcceleration(Vec3d direction, double heightDifference) {
         return heightDifference * getProperties().get(VehicleStat.GLIDE_FACTOR) * (1.0 - Math.abs(direction.y));
     }
 
     @Override
     protected float getGroundDecay() {
-        return Aerodynamics.groundDecay(getLiftRatio());
-    }
-
-    /**
-     * 1.12.2 friction integration: on the ground, rolling resistance vanishes as lift
-     * approaches weight; in free air, linear damping is kept tiny so quadratic
-     * aerodynamic drag governs glide and top speed (instead of upstream's 0.995
-     * per-tick linear decay, which dominated all aerodynamic forces).
-     */
-    @Override
-    protected void applyFriction() {
-        Vec3d velocity = new Vec3d(motionX, motionY, motionZ);
-        float gravity = (float) getGravity();
-        if (isInLava()) {
-            gravity *= 0.125f;
-            float decay = getLavaDecay();
-            motionX = velocity.x * decay * getProperties().get(VehicleStat.HORIZONTAL_DECAY);
-            motionY = velocity.y * decay * getProperties().get(VehicleStat.VERTICAL_DECAY) - gravity;
-            motionZ = velocity.z * decay * getProperties().get(VehicleStat.HORIZONTAL_DECAY);
-        } else if (inWater) {
-            gravity *= 0.25f;
-            float decay = getWaterDecay();
-            motionX = velocity.x * decay * getProperties().get(VehicleStat.HORIZONTAL_DECAY);
-            motionY = velocity.y * decay * getProperties().get(VehicleStat.VERTICAL_DECAY) - gravity;
-            motionZ = velocity.z * decay * getProperties().get(VehicleStat.HORIZONTAL_DECAY);
-        } else if (onGround) {
-            float decay = isBeingRidden() ? getGroundDecay() : 0.75f;
-            float hd = getProperties().get(VehicleStat.HORIZONTAL_DECAY);
-            float vd = getProperties().get(VehicleStat.VERTICAL_DECAY);
-            motionX = velocity.x * decay * hd;
-            motionY = velocity.y * decay * vd - gravity;
-            motionZ = velocity.z * decay * hd;
-        } else {
-            float air = Aerodynamics.AIR_LINEAR_DECAY;
-            motionX = velocity.x * air;
-            motionY = velocity.y * air - gravity;
-            motionZ = velocity.z * air;
-        }
-
-        float decay = onGround ? getGroundDecay() : 1.0f;
-        float rf = decay * getProperties().get(VehicleStat.ROTATION_DECAY);
-        pressingInterpolatedX.decay(0.0f, 1.0f - rf);
-        pressingInterpolatedZ.decay(0.0f, 1.0f - rf);
-    }
-
-    /** Hook for aerodynamic forces (lift, quadratic drag, rolling resistance). */
-    protected void applyAerodynamics(Vec3d direction) {
-    }
-
-    /** True while the initial automatic takeoff climb holds manual pitch locked. */
-    public boolean isTakeoffClimbActive() {
-        return takeoffClimbActive;
-    }
-
-    /** True once the aircraft has passed the takeoff limit and manual up/down steering is unlocked. */
-    public boolean isTakeoffClimbComplete() {
-        return takeoffClimbComplete;
-    }
-
-    /** Hard speed ceiling and mid-air momentum floor for chunk-stream-friendly flight. */
-    @Override
-    protected void clampVehicleMotion() {
-        double speed = Math.sqrt(motionX * motionX + motionY * motionY + motionZ * motionZ);
-        if (speed > Aerodynamics.MAX_TOTAL_SPEED) {
-            double scale = Aerodynamics.MAX_TOTAL_SPEED / speed;
-            motionX *= scale;
-            motionY *= scale;
-            motionZ *= scale;
-            velocityChanged = true;
-        } else if (!onGround && getEnginePower() > 0.10f) {
-            double horizontal = Math.hypot(motionX, motionZ);
-            if (horizontal < Aerodynamics.MIN_AIR_MOMENTUM) {
-                Vector3f forward = getForwardDirection();
-                motionX = forward.x * Aerodynamics.MIN_AIR_MOMENTUM;
-                motionZ = forward.z * Aerodynamics.MIN_AIR_MOMENTUM;
-                velocityChanged = true;
-            }
-        }
+        float gravity = MathHelper.clamp((float) getGravity() / 0.04f, 0.0f, 1.0f);
+        float upgrade = Math.min(1.0f, getProperties().get(VehicleStat.ACCELERATION) * 0.5f);
+        return (super.getGroundDecay() * gravity + (1.0f - gravity)) * (1.0f - upgrade) + upgrade;
     }
 
     @Override
     protected void updateController() {
-        // Gradual, rate-limited steering: smoothed deflection + capped yaw/pitch rates
-        // replace upstream's instant 5 deg/tick yaw and 4 deg/tick pitch jumps.
-        yawInputSmoothed += (MathHelper.clamp(pressingInterpolatedX.getSmooth(), -1.0f, 1.0f)
-                - yawInputSmoothed) * Aerodynamics.STEER_RESPONSE;
-        pitchInputSmoothed += (MathHelper.clamp(pressingInterpolatedZ.getSmooth(), -1.0f, 1.0f)
-                - pitchInputSmoothed) * Aerodynamics.STEER_RESPONSE;
+        setYRot(rotationYaw - getProperties().get(VehicleStat.YAW_SPEED) * pressingInterpolatedX.getSmooth());
 
-        setYRot(rotationYaw - Aerodynamics.MAX_YAW_RATE * yawInputSmoothed);
-
-        if (takeoffClimbActive) {
-            // Below the takeoff limit: autopilot holds a gentle fixed climb,
-            // ignoring manual up/down input until unlock conditions are met.
-            setXRot(rotationPitch + (Aerodynamics.AUTO_CLIMB_PITCH - rotationPitch) * 0.06f);
-        } else if (!onGround) {
-            setXRot(rotationPitch + Aerodynamics.MAX_PITCH_RATE * pitchInputSmoothed);
-            if (Math.abs(pitchInputSmoothed) < 0.05f) {
-                setXRot(rotationPitch - rotationPitch * Aerodynamics.PITCH_AUTO_LEVEL);
-            }
+        if (!onGround) {
+            setXRot(rotationPitch + getProperties().get(VehicleStat.PITCH_SPEED) * pressingInterpolatedZ.getSmooth());
         }
-        setXRot(MathHelper.clamp(rotationPitch, Aerodynamics.MAX_PITCH_UP, Aerodynamics.MAX_PITCH_DOWN)
-                * (1.0f - getProperties().getAdditive(VehicleStat.STABILIZER)));
+        setXRot(rotationPitch * (1.0f - getProperties().getAdditive(VehicleStat.STABILIZER)));
     }
 
     @Override
@@ -265,33 +157,6 @@ public abstract class AircraftEntity extends EngineVehicle {
         convertPower(forward);
 
         applyFriction();
-
-        applyAerodynamics(forward);
-
-        if (onGround) {
-            takeoffGroundY = (float) posY;
-            takeoffClimbComplete = false;
-            takeoffClimbActive = false;
-        } else if (!takeoffClimbComplete) {
-            float height = Double.isNaN(takeoffGroundY) ? 0.0f : (float) (posY - takeoffGroundY);
-            double forwardSpeed = Math.max(0.0,
-                    new Vec3d(motionX, motionY, motionZ).dotProduct(forward));
-            if (!takeoffClimbActive) {
-                takeoffClimbActive = true;
-                immersive_aircraft.Main.LOGGER.info(
-                        "[immersive_aircraft] takeoff climb-out active: manual pitch locked until speed>={} and height>={}",
-                        Aerodynamics.TAKEOFF_UNLOCK_SPEED, Aerodynamics.TAKEOFF_UNLOCK_HEIGHT);
-            }
-            if (forwardSpeed >= Aerodynamics.TAKEOFF_UNLOCK_SPEED
-                    && height >= Aerodynamics.TAKEOFF_UNLOCK_HEIGHT) {
-                takeoffClimbComplete = true;
-                takeoffClimbActive = false;
-                immersive_aircraft.Main.LOGGER.info(
-                        "[immersive_aircraft] takeoff climb-out complete: manual pitch unlocked (speed={}, height={})",
-                        String.format(java.util.Locale.ROOT, "%.2f", forwardSpeed),
-                        String.format(java.util.Locale.ROOT, "%.1f", height));
-            }
-        }
 
         if (onGround) {
             setXRot((rotationPitch + getProperties().get(VehicleStat.GROUND_PITCH)) * 0.9f

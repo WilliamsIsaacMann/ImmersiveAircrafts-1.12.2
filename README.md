@@ -41,41 +41,17 @@ category and their exact stat deltas loaded from `data/immersive_aircraft/aircra
 recipes, and the close 1.12.2 replacements used for the ingredients that do not exist in
 vanilla 1.12.2.
 
-## Runway acceleration, aerodynamics & engine smoke (round 26)
+## Engine smoke (CBC textures)
 
-The biplane now uses a pure-Java aerodynamic model (`immersive_aircraft.entity.misc.Aerodynamics`)
-shared by the entity physics and the JUnit runway simulator:
-
-| Configuration | Ground roll to rotation | Rotation speed | Max airspeed |
-|---|---|---|---|
-| Full throttle, no booster | ~197 blocks (~7.4 s) | ~2.27 blocks/tick (45 blocks/s) | ~2.95 blocks/tick (59 blocks/s) |
-| Full throttle + fastest firework booster | ~72 blocks (~3.0 s) | ~2.29 blocks/tick (46 blocks/s) | ~3.23 blocks/tick (65 blocks/s) |
-
-**Round 27 handling & stability:** yaw is rate-limited to 1.2 deg/tick and pitch to
-0.70 deg/tick with smoothed input deflection (~1.25 s to full), pitch clamped to
--18..+20 deg with gentle auto-leveling. On takeoff the plane holds a fixed -5 deg
-automatic climb and **locks manual up/down steering** until it passes the takeoff limit
-(`speed >= 2.60 blocks/tick` and `height >= 12 blocks` above the runway), then logs
-`takeoff climb-out complete: manual pitch unlocked`. Total velocity is hard-capped at
-3.5 blocks/tick, a 1.0 block/tick air momentum floor prevents dead stops with power on,
-and airborne horizontal collisions retain 55% damped momentum instead of zeroing it —
-preventing full stops while crossing freshly generated chunks.
-
-Physics: wing lift scales with v^2 and angle of attack (6.9 deg incidence, stall past 16 deg
-with post-stall lift loss), parasitic + induced drag are quadratic in airspeed, propeller thrust
-lapses linearly to zero at 6 blocks/tick, rolling resistance is proportional to the normal force
-(weight minus lift) and vanishes at rotation, and velocity steering only becomes effective near
-flying speed. Engine spool-up (`enginePower`) is unchanged from upstream, so acceleration builds
-progressively over the whole runway. Booster thrust is fixed at full burn — extra fireworks extend
-burn duration and post-liftoff speed, not runway acceleration, preserving the ~70-block minimum.
-
-Broken/damaged aircraft no longer emit `FLAME` particles. Both the running engine and damaged
-exhausts emit real CBC-textured smoke puffs copied verbatim from CreateBigCannonsTNT
-(`assets/immersive_aircraft/textures/particle/engine_smoke_0..9.png`, MIT assets by asd.itamio),
-registered into the 1.12.2 block texture atlas via `TextureStitchEvent.Pre` and rendered on FX
-layer 1 by `EngineSmokeParticle` (momentum drag, heat buoyancy, turbulence, 40% alpha hold then
-fade, slow expansion). Frames start at 4 (dark warm exhaust) and end at 9 (cool gray smoke) so
-there is no fire flash; all client-only references stay behind `Main.EngineSmokeEmitter` so
+Flight physics and controls follow upstream Immersive Aircraft 1.7.0 verbatim; the one
+retained gameplay change is the engine/damage smoke. All 10 `explosion_smoke0..9.png`
+frames from CreateBigCannonsTNT (MIT assets by asd.itamio) are copied verbatim into
+`assets/immersive_aircraft/textures/particle/engine_smoke_0..9.png`, registered into the
+1.12.2 block texture atlas via `TextureStitchEvent.Pre` and rendered on FX layer 1 by
+`EngineSmokeParticle` (momentum drag, heat buoyancy, turbulence, 40% alpha hold then fade,
+slow expansion, night visibility boost). Frames run 4..9 (dark warm exhaust to cool gray
+smoke) so a damaged or broken biplane never emits `FLAME` particles; smoke comes from the
+engine exhausts. All client-only references stay behind `Main.EngineSmokeEmitter` so
 dedicated-server `SideTransformer` is unaffected.
 
 ## Building / verification
