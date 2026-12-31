@@ -88,7 +88,7 @@ public class TrailRenderer {
         int gray = Math.max(0, Math.min(255, (int) (trail.gray * 255.0f)));
         buffer.pos(x, y, z)
                 .tex(u, v)
-                .lightmap(light & 0xFFFF, light >>> 16)
+                .lightmap(light >>> 16, light & 0xFFFF)
                 .color(gray, gray, gray, alpha)
                 .normal(1.0f, 0.0f, 0.0f)
                 .endVertex();

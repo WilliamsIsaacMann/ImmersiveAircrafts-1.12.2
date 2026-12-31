@@ -13,7 +13,9 @@ import net.minecraftforge.fml.common.registry.EntityRegistry;
 public final class Entities {
     public static final ResourceLocation BIPLANE = Main.locate("biplane");
     public static final int BIPLANE_NET_ID = 1;
-    public static final int BIPLANE_TRACKING_RANGE = 12;
+    // Upstream clientTrackingRange(12) is in CHUNKS; 1.12.2 EntityTrackerEntry
+    // compares range in BLOCKS, so 12 chunks = 192 blocks.
+    public static final int BIPLANE_TRACKING_RANGE = 12 * 16;
     public static final int BIPLANE_UPDATE_INTERVAL = 3;
 
     private Entities() {

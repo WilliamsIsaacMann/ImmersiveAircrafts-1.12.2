@@ -60,12 +60,25 @@ public class BBModelRenderer {
     /** Full-bright combined light (sky 240, block 240) matching 1.12.2's lightmap packing. */
     public static final int FULL_LIGHT = (240 << 16) | 240;
 
-    /** Combined light at the entity position, equivalent to upstream's dispatcher light. */
+    /**
+     * Combined light around the entity, in {@code World.getCombinedLight} packing
+     * {@code (sky << 20) | (block << 4)}. Samples at the entity's eye height (as vanilla
+     * {@code Entity.getBrightnessForRender} does) plus the center and two blocks above so
+     * the model darkens in shadows/night and brightens near nearby light sources.
+     */
     public static int lightFor(VehicleEntity entity) {
         if (entity == null || entity.world == null) {
             return FULL_LIGHT;
         }
-        return entity.world.getCombinedLight(new BlockPos(entity.posX, entity.posY, entity.posZ), 0);
+        int eye = entity.world.getCombinedLight(
+                new BlockPos(entity.posX, entity.posY + entity.getEyeHeight(), entity.posZ), 0);
+        int center = entity.world.getCombinedLight(
+                new BlockPos(entity.posX, entity.posY, entity.posZ), 0);
+        int above = entity.world.getCombinedLight(
+                new BlockPos(entity.posX, entity.posY + entity.getEyeHeight() + 2.0, entity.posZ), 0);
+        int sky = Math.max(Math.max((eye >>> 20) & 0xF, (center >>> 20) & 0xF), (above >>> 20) & 0xF);
+        int block = Math.max(Math.max((eye >>> 4) & 0xF, (center >>> 4) & 0xF), (above >>> 4) & 0xF);
+        return (sky << 20) | (block << 4);
     }
 
     @FunctionalInterface
@@ -205,7 +218,7 @@ public class BBModelRenderer {
                     // UVs are emitted verbatim: see class Javadoc on 1.12.2 V convention.
                     buffer.pos(v.x, v.y, v.z)
                             .tex(v.u, v.v)
-                            .lightmap(lightU, lightV)
+                            .lightmap(lightV, lightU)
                             .color(colorR, colorG, colorB, colorA)
                             .normal(v.nx, v.ny, v.nz)
                             .endVertex();
@@ -301,7 +314,7 @@ public class BBModelRenderer {
                     float wz = (float) ((Math.sin(angle) + Math.sin(angle * 1.7)) * scale);
                     buffer.pos(v.x + wx, v.y, v.z + wz)
                             .tex(v.u, v.v)
-                            .lightmap(light & 0xFFFF, light >>> 16)
+                            .lightmap(light >>> 16, light & 0xFFFF)
                             .color((int) (red * 255), (int) (green * 255), (int) (blue * 255), (int) (alpha * 255))
                             .normal(v.nx, v.ny, v.nz)
                             .endVertex();
