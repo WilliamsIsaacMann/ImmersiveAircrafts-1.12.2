@@ -184,7 +184,7 @@ public class BBModelRenderer {
         int previousAlphaFunc = GL11.glGetInteger(GL11.GL_ALPHA_TEST_FUNC);
         float previousAlphaRef = GL11.glGetFloat(GL11.GL_ALPHA_TEST_REF);
         java.nio.FloatBuffer colorBuf = java.nio.FloatBuffer.allocate(4);
-        GL11.glGetFloatv(GL11.GL_CURRENT_COLOR, colorBuf);
+        GL11.glGetFloat(GL11.GL_CURRENT_COLOR, colorBuf);
         colorBuf.clear();
         float prevR = colorBuf.get();
         float prevG = colorBuf.get();
