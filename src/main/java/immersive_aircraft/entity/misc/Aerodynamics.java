@@ -173,7 +173,7 @@ public final class Aerodynamics {
     }
 
     /** Effective ground angle of attack: elevator authority grows with v^2. */
-    public static float groundAngleOfAttack(float forwardSpeed) {
+    public static float groundAngleOfAttack(double forwardSpeed) {
         float authority = clamp((float) ((forwardSpeed / takeoffSpeed()) * (forwardSpeed / takeoffSpeed())),
                 0.0f, 1.0f);
         // Pitch raises the nose visually, while tailplane downforce caps effective wing AoA
