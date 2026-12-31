@@ -66,10 +66,10 @@ public class Round26ParityTest {
         assertEquals(200.0, result.liftoffDistance, 20.0,
                 "Unboosted ground roll should be ~200 blocks");
         assertTrue(result.liftoffTick > 100 && result.liftoffTick < 170,
-                "Acceleration must spread across ~5-7 seconds, not snap instantly");
-        assertTrue(result.liftoffSpeed > 2.4 && result.liftoffSpeed < 3.0,
+                "Acceleration must spread across ~6-8 seconds, not snap instantly");
+        assertTrue(result.liftoffSpeed > 2.1 && result.liftoffSpeed < 2.6,
                 "Rotation speed should match wing lift-off speed (~2.8 blocks/tick)");
-        assertTrue(result.maxSpeed > result.liftoffSpeed + 1.0,
+        assertTrue(result.maxSpeed > result.liftoffSpeed + 0.4,
                 "Aircraft must continue accelerating to a higher maximum speed in the air");
     }
 
@@ -91,7 +91,7 @@ public class Round26ParityTest {
 
     @Test
     public void liftAndDragFollowAerodynamicCurves() {
-        assertEquals(2.8, Aerodynamics.takeoffSpeed(), 0.02);
+        assertEquals(2.22, Aerodynamics.takeoffSpeed(), 0.03);
         float clNeutral = Aerodynamics.liftCoefficient(Aerodynamics.INCIDENCE);
         assertEquals(1.0f, clNeutral, 0.001f);
         float clStall = Aerodynamics.liftCoefficient(Aerodynamics.STALL_ANGLE);
@@ -103,13 +103,15 @@ public class Round26ParityTest {
         float liftAt4 = Aerodynamics.liftForce(4.0, clNeutral);
         assertEquals(4.0f, liftAt4 / liftAt2, 0.001f, "Lift is quadratic in speed");
         assertEquals(Aerodynamics.GRAVITY,
-                Aerodynamics.liftForce(Aerodynamics.takeoffSpeed(), clNeutral), 0.001f,
-                "At takeoff speed level wings should produce exactly weight");
+                Aerodynamics.liftForce(Aerodynamics.takeoffSpeed(),
+                        Aerodynamics.liftCoefficient(
+                                Aerodynamics.INCIDENCE + Aerodynamics.GROUND_ROTATION_AUTHORITY)),
+                0.001f, "At takeoff speed with ground rotation authority lift should equal weight");
 
         float drag2 = Aerodynamics.parasiticDrag(2.0) + Aerodynamics.inducedDrag(2.0, clNeutral);
         float drag4 = Aerodynamics.parasiticDrag(4.0) + Aerodynamics.inducedDrag(4.0, clNeutral);
         assertEquals(4.0f, drag4 / drag2, 0.001f, "Drag is quadratic in speed");
-        assertTrue(Aerodynamics.propellerEfficiency(6.0) == 0.0f
+        assertTrue(Aerodynamics.propellerEfficiency(Aerodynamics.PROP_MAX_SPEED) == 0.0f
                 && Aerodynamics.propellerEfficiency(0.0) == 1.0f);
         assertTrue(Aerodynamics.groundRollingRetention(0.0f) < Aerodynamics.groundRollingRetention(Aerodynamics.GRAVITY),
                 "Rolling resistance vanishes as lift unloads the wheels");
@@ -162,8 +164,8 @@ public class Round26ParityTest {
                 "No fire particles may remain on damaged or broken aircraft");
         assertFalse(engine.contains("EnumParticleTypes.SMOKE_NORMAL"),
                 "Engine smoke must use the CBC textures");
-        assertTrue(aero.contains("ENGINE_THRUST_SCALE = 3.10f")
-                && aero.contains("PROP_MAX_SPEED = 6.0f"));
+        assertTrue(aero.contains("ENGINE_THRUST_SCALE = 3.60f")
+                && aero.contains("PROP_MAX_SPEED = 3.3f"));
         assertTrue(boost.contains("Aerodynamics.boostThrust(getBoost())"));
     }
 }

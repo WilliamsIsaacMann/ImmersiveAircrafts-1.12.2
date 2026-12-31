@@ -26,6 +26,13 @@ public abstract class AircraftEntity extends EngineVehicle {
     protected double lastY;
     public float inWaterLevel;
 
+    /** Gradual, rate-limited pilot control state and takeoff climb-out lock. */
+    private float yawInputSmoothed;
+    private float pitchInputSmoothed;
+    private float takeoffGroundY = Float.NaN;
+    private boolean takeoffClimbComplete = true;
+    private boolean takeoffClimbActive = false;
+
     public AircraftEntity(World world, boolean canExplodeOnCrash) {
         super(world, canExplodeOnCrash);
     }
@@ -184,14 +191,60 @@ public abstract class AircraftEntity extends EngineVehicle {
     protected void applyAerodynamics(Vec3d direction) {
     }
 
+    /** True while the initial automatic takeoff climb holds manual pitch locked. */
+    public boolean isTakeoffClimbActive() {
+        return takeoffClimbActive;
+    }
+
+    /** True once the aircraft has passed the takeoff limit and manual up/down steering is unlocked. */
+    public boolean isTakeoffClimbComplete() {
+        return takeoffClimbComplete;
+    }
+
+    /** Hard speed ceiling and mid-air momentum floor for chunk-stream-friendly flight. */
+    @Override
+    protected void clampVehicleMotion() {
+        double speed = Math.sqrt(motionX * motionX + motionY * motionY + motionZ * motionZ);
+        if (speed > Aerodynamics.MAX_TOTAL_SPEED) {
+            double scale = Aerodynamics.MAX_TOTAL_SPEED / speed;
+            motionX *= scale;
+            motionY *= scale;
+            motionZ *= scale;
+            velocityChanged = true;
+        } else if (!onGround && getEnginePower() > 0.10f) {
+            double horizontal = Math.hypot(motionX, motionZ);
+            if (horizontal < Aerodynamics.MIN_AIR_MOMENTUM) {
+                Vector3f forward = getForwardDirection();
+                motionX = forward.x * Aerodynamics.MIN_AIR_MOMENTUM;
+                motionZ = forward.z * Aerodynamics.MIN_AIR_MOMENTUM;
+                velocityChanged = true;
+            }
+        }
+    }
+
     @Override
     protected void updateController() {
-        setYRot(rotationYaw - getProperties().get(VehicleStat.YAW_SPEED) * pressingInterpolatedX.getSmooth());
+        // Gradual, rate-limited steering: smoothed deflection + capped yaw/pitch rates
+        // replace upstream's instant 5 deg/tick yaw and 4 deg/tick pitch jumps.
+        yawInputSmoothed += (MathHelper.clamp(pressingInterpolatedX.getSmooth(), -1.0f, 1.0f)
+                - yawInputSmoothed) * Aerodynamics.STEER_RESPONSE;
+        pitchInputSmoothed += (MathHelper.clamp(pressingInterpolatedZ.getSmooth(), -1.0f, 1.0f)
+                - pitchInputSmoothed) * Aerodynamics.STEER_RESPONSE;
 
-        if (!onGround) {
-            setXRot(rotationPitch + getProperties().get(VehicleStat.PITCH_SPEED) * pressingInterpolatedZ.getSmooth());
+        setYRot(rotationYaw - Aerodynamics.MAX_YAW_RATE * yawInputSmoothed);
+
+        if (takeoffClimbActive) {
+            // Below the takeoff limit: autopilot holds a gentle fixed climb,
+            // ignoring manual up/down input until unlock conditions are met.
+            setXRot(rotationPitch + (Aerodynamics.AUTO_CLIMB_PITCH - rotationPitch) * 0.06f);
+        } else if (!onGround) {
+            setXRot(rotationPitch + Aerodynamics.MAX_PITCH_RATE * pitchInputSmoothed);
+            if (Math.abs(pitchInputSmoothed) < 0.05f) {
+                setXRot(rotationPitch - rotationPitch * Aerodynamics.PITCH_AUTO_LEVEL);
+            }
         }
-        setXRot(rotationPitch * (1.0f - getProperties().getAdditive(VehicleStat.STABILIZER)));
+        setXRot(MathHelper.clamp(rotationPitch, Aerodynamics.MAX_PITCH_UP, Aerodynamics.MAX_PITCH_DOWN)
+                * (1.0f - getProperties().getAdditive(VehicleStat.STABILIZER)));
     }
 
     @Override
@@ -214,6 +267,31 @@ public abstract class AircraftEntity extends EngineVehicle {
         applyFriction();
 
         applyAerodynamics(forward);
+
+        if (onGround) {
+            takeoffGroundY = (float) posY;
+            takeoffClimbComplete = false;
+            takeoffClimbActive = false;
+        } else if (!takeoffClimbComplete) {
+            float height = Double.isNaN(takeoffGroundY) ? 0.0f : (float) (posY - takeoffGroundY);
+            double forwardSpeed = Math.max(0.0,
+                    new Vec3d(motionX, motionY, motionZ).dotProduct(forward));
+            if (!takeoffClimbActive) {
+                takeoffClimbActive = true;
+                immersive_aircraft.Main.LOGGER.info(
+                        "[immersive_aircraft] takeoff climb-out active: manual pitch locked until speed>={} and height>={}",
+                        Aerodynamics.TAKEOFF_UNLOCK_SPEED, Aerodynamics.TAKEOFF_UNLOCK_HEIGHT);
+            }
+            if (forwardSpeed >= Aerodynamics.TAKEOFF_UNLOCK_SPEED
+                    && height >= Aerodynamics.TAKEOFF_UNLOCK_HEIGHT) {
+                takeoffClimbComplete = true;
+                takeoffClimbActive = false;
+                immersive_aircraft.Main.LOGGER.info(
+                        "[immersive_aircraft] takeoff climb-out complete: manual pitch unlocked (speed={}, height={})",
+                        String.format(java.util.Locale.ROOT, "%.2f", forwardSpeed),
+                        String.format(java.util.Locale.ROOT, "%.1f", height));
+            }
+        }
 
         if (onGround) {
             setXRot((rotationPitch + getProperties().get(VehicleStat.GROUND_PITCH)) * 0.9f

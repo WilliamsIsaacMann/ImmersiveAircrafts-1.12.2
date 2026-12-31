@@ -633,6 +633,8 @@ public abstract class VehicleEntity extends Entity {
 
             updateController();
 
+            clampVehicleMotion();
+
             move(MoverType.SELF, motionX, motionY, motionZ);
         }
 
@@ -1030,10 +1032,25 @@ public abstract class VehicleEntity extends Entity {
         return EnumActionResult.SUCCESS;
     }
 
+    /** Final velocity clamp/floor hook applied just before movement integration. */
+    protected void clampVehicleMotion() {
+    }
+
     @Override
     public void move(MoverType movementType, double dx, double dy, double dz) {
         Vec3d prediction = new Vec3d(posX, posY, posZ).add(dx, dy, dz);
+        double prevMotionX = motionX;
+        double prevMotionZ = motionZ;
         super.move(movementType, dx, dy, dz);
+
+        // 1.12.2 zeroes horizontal motion on any horizontal collision; while airborne
+        // (e.g. grazing terrain or crossing a freshly generated chunk) keep a damped
+        // share of momentum so the plane slides clear instead of dead-stopping.
+        if (collidedHorizontally && !onGround
+                && Math.hypot(prevMotionX, prevMotionZ) > 0.5d) {
+            motionX = prevMotionX * 0.55d;
+            motionZ = prevMotionZ * 0.55d;
+        }
 
         if ((collidedVertically || collidedHorizontally) && world.isRemote) {
             double maxPossibleError = Math.sqrt(dx * dx + dy * dy + dz * dz);

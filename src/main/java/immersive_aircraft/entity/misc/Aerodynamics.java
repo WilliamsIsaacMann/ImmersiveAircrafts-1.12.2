@@ -23,20 +23,20 @@ public final class Aerodynamics {
     public static final float GRAVITY = 0.04f;
 
     /** Multiplier on {@code VehicleStat.ENGINE_SPEED} for full-power static thrust. */
-    public static final float ENGINE_THRUST_SCALE = 3.10f;
+    public static final float ENGINE_THRUST_SCALE = 3.60f;
 
     /**
      * Airspeed (blocks/tick) at which propeller thrust has lapsed to zero.
      * Real propellers lose thrust as forward speed rises; combined with quadratic
-     * drag this caps cruise at ~4.6 blocks/tick (~92 blocks/s) unboosted.
+     * drag this caps cruise at ~2.95 blocks/tick (~59 blocks/s) unboosted.
      */
-    public static final float PROP_MAX_SPEED = 6.0f;
+    public static final float PROP_MAX_SPEED = 3.3f;
 
     /** Upstream on-ground propeller efficiency factor. */
     public static final float GROUND_THRUST_FACTOR = 0.75f;
 
-    /** Rocket booster thrust in blocks/tick^2 at full burn (0.05 * 0.90). */
-    public static final float BOOST_THRUST = 0.045f;
+    /** Rocket booster thrust in blocks/tick^2 at full burn (0.05 * 0.60). */
+    public static final float BOOST_THRUST = 0.030f;
 
     /** Firework booster ticks corresponding to full rocket thrust. */
     public static final float BOOST_FULL_TICKS = 100.0f;
@@ -57,10 +57,10 @@ public final class Aerodynamics {
     public static final float STALL_CL_LOSS = 0.6f;
 
     /**
-     * Lift force scale: at V = 2.8 blocks/tick and CL = 1 the wing produces
-     * exactly gravity (0.04 blocks/tick^2) -> rotation/takeoff speed.
+     * Lift force scale: at V = 2.4 blocks/tick and CL = 1 the wing produces
+     * exactly gravity (0.04 blocks/tick^2) -> rotation speed (~2.27 blocks/tick with ground authority).
      */
-    public static final float LIFT_SCALE = GRAVITY / (2.8f * 2.8f);
+    public static final float LIFT_SCALE = GRAVITY / (2.4f * 2.4f);
 
     /** Parasitic (form + skin friction) drag coefficient, quadratic in airspeed. */
     public static final float DRAG_PARASITIC = 0.00045f;
@@ -89,12 +89,41 @@ public final class Aerodynamics {
     /** Lift ratio below which velocity is not yet steered toward the nose. */
     public static final float STEER_START = 0.6f;
 
+    /** Gradual control deflection: input smoothing per tick (~1.25 s to full deflection). */
+    public static final float STEER_RESPONSE = 0.04f;
+
+    /** Maximum yaw rate in degrees/tick (~24 deg/s at full deflection). */
+    public static final float MAX_YAW_RATE = 1.2f;
+
+    /** Maximum pitch rate in degrees/tick (~14 deg/s at full deflection). */
+    public static final float MAX_PITCH_RATE = 0.70f;
+
+    /** Neutral pitch auto-leveling rate per tick when pitch input is released. */
+    public static final float PITCH_AUTO_LEVEL = 0.05f;
+
+    /** Nose-up / nose-down limits (1.12.2 convention: negative pitch = nose up). */
+    public static final float MAX_PITCH_UP = -18.0f;
+    public static final float MAX_PITCH_DOWN = 20.0f;
+
+    /** Fixed gentle climb pitch during the locked takeoff climb-out phase. */
+    public static final float AUTO_CLIMB_PITCH = -5.0f;
+
+    /** Manual up/down steering unlocks only after reaching this airspeed and height above takeoff. */
+    public static final float TAKEOFF_UNLOCK_SPEED = 2.60f;
+    public static final float TAKEOFF_UNLOCK_HEIGHT = 12.0f;
+
+    /** Hard ceiling on total velocity (blocks/tick) for chunk-stream-friendly speed. */
+    public static final float MAX_TOTAL_SPEED = 3.50f;
+
+    /** Minimum forward airspeed floor when the engine is running (prevents mid-air dead stops). */
+    public static final float MIN_AIR_MOMENTUM = 1.00f;
+
     private Aerodynamics() {
     }
 
     /** Flight speed (blocks/tick) where level wings (CL = 1) generate exactly weight. */
     public static float takeoffSpeed() {
-        return (float) Math.sqrt(GRAVITY / (LIFT_SCALE * INCIDENCE * CL_SLOPE));
+        return (float) Math.sqrt(GRAVITY / (LIFT_SCALE * (INCIDENCE + GROUND_ROTATION_AUTHORITY) * CL_SLOPE));
     }
 
     /** 1.12.2 control convention: positive pitch is nose down, negative pitch is nose up. */
@@ -174,7 +203,7 @@ public final class Aerodynamics {
 
     /** Effective ground angle of attack: elevator authority grows with v^2. */
     public static float groundAngleOfAttack(double forwardSpeed) {
-        float authority = clamp((float) ((forwardSpeed / takeoffSpeed()) * (forwardSpeed / takeoffSpeed())),
+        float authority = clamp((float) ((forwardSpeed / 2.4f) * (forwardSpeed / 2.4f)),
                 0.0f, 1.0f);
         // Pitch raises the nose visually, while tailplane downforce caps effective wing AoA
         // until aerodynamic elevator authority exists (prevents low-speed stall rotation).
@@ -288,6 +317,11 @@ public final class Aerodynamics {
             vz += thrust;
 
             speed = Math.hypot(vy, vz);
+            if (speed > MAX_TOTAL_SPEED) {
+                vy *= MAX_TOTAL_SPEED / speed;
+                vz *= MAX_TOTAL_SPEED / speed;
+                speed = MAX_TOTAL_SPEED;
+            }
             if (speed > maxSpeed) {
                 maxSpeed = speed;
             }
