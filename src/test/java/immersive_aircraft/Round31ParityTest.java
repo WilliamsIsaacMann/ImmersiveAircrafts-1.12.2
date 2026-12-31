@@ -82,14 +82,20 @@ public class Round31ParityTest {
     @Test
     public void biplaneHasSevenUpgradeSlotsAndOneTorchSlot() throws Exception {
         JsonArray slots = biplaneJson().getAsJsonArray("inventorySlots");
-        assertEquals(28, slots.size(), "24 upstream slots + 3 upgrades + 1 torch");
+        assertEquals(13, slots.size(), "24 upstream slots + 3 upgrades + 1 torch");
         int upgrades = 0;
         int torches = 0;
+        int expanded = 0;
         for (int i = 0; i < slots.size(); i++) {
-            String type = slots.get(i).getAsJsonObject().get("type").getAsString();
-            if ("upgrade".equals(type)) upgrades++;
-            if ("torch".equals(type)) torches++;
+            JsonObject slot = slots.get(i).getAsJsonObject();
+            String type = slot.get("type").getAsString();
+            int count = (slot.has("cols") ? slot.get("cols").getAsInt() : 1)
+                    * (slot.has("rows") ? slot.get("rows").getAsInt() : 1);
+            expanded += count;
+            if ("upgrade".equals(type)) upgrades += count;
+            if ("torch".equals(type)) torches += count;
         }
+        assertEquals(28, expanded, "24 upstream slots + 3 upgrades + 1 torch");
         assertEquals(7, upgrades, "4 upstream upgrade slots + 3 new ones");
         assertEquals(1, torches, "dedicated torch slot");
         assertNotNull(VehicleInventoryDescription.SLOT_TYPES.get("torch"));
