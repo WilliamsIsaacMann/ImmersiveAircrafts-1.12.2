@@ -619,6 +619,6 @@ stat deltas from `data/immersive_aircraft/aircraft_upgrades/*.json`, e.g.:
 The biplane container keeps all 24 upstream slots in their original positions and adds:
 
 - **3 extra upgrade slots** on the new bottom row (indices 24, 25, 26) — install any of the 11 upgrades here as usual.
-- **1 dedicated torch slot** (index 27) — put a vanilla `minecraft:torch` (coal + stick) in it to light the area around the aircraft with real block light while flying or parked. Remove the torch to turn the light off.
+- **1 dedicated torch slot** (index 27) — put a vanilla `minecraft:torch` (coal + stick) in it (or anywhere in the cargo inventory) to light the area around the aircraft with real block light while flying or parked. Remove the torch to turn the light off.
 
 Damage now gradually degrades speed (to 20% of healthy speed), lift and control authority as the aircraft's health drops; repair it with a wrench to restore full performance.
