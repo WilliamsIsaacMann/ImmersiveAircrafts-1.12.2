@@ -18,6 +18,15 @@ public final class DamagePerformance {
     public static final float TAKEOFF_LIFT_COMPENSATION = 1.0f / 0.85f;
     /** Yaw/pitch/roll authority decays gradually with structural damage. */
     public static final float MIN_HEALTH_CONTROL = 0.20f;
+    /** Upstream airplane gravity coefficient; pull-up lift is always capped below this. */
+    public static final double GRAVITY = 0.04d;
+    /** At zero forward speed, a full pull-up supplies up to 35% of gravity as upward lift. */
+    public static final float LOW_SPEED_PULL_UP_LIFT_FRACTION = 0.35f;
+    /** Hard ceiling: pull-up lift can never exceed 50% of falling acceleration. */
+    public static final float MAX_PULL_UP_LIFT_FRACTION_OF_GRAVITY = 0.50f;
+    /** Forward speed (blocks/tick) where upstream aerodynamic lift already saturates at full health. */
+    public static final float PULL_UP_ASSIST_FADE_SPEED =
+            1.0f / (0.15f * 10.0f * TAKEOFF_LIFT_COMPENSATION);
 
     private DamagePerformance() {
     }
@@ -58,5 +67,25 @@ public final class DamagePerformance {
     /** Steering and roll authority scale, down to 20% at zero health. */
     public static float controlFactor(float currentHealth) {
         return MIN_HEALTH_CONTROL + (1.0f - MIN_HEALTH_CONTROL) * health(currentHealth);
+    }
+
+    /**
+     * Gentle upward lift from pulling up, available at any forward speed but always weaker
+     * than gravity so a slow plane still sinks while nose-up. Fades out as real aerodynamic
+     * lift takes over near takeoff speed; collapses with damage so a wreck cannot levitate.
+     *
+     * @param forwardSpeed forward component of velocity in blocks/tick
+     * @param pullInput    positive pitch-up control input (0..1)
+     * @return upward acceleration in blocks/tick^2
+     */
+    public static double pullUpLift(float currentHealth, double forwardSpeed, float pullInput) {
+        if (!Float.isFinite(pullInput) || !Double.isFinite(forwardSpeed) || pullInput <= 0.0f) {
+            return 0.0d;
+        }
+        double fade = 1.0d - MathHelper.clamp(
+                (float) Math.max(0.0d, forwardSpeed) / PULL_UP_ASSIST_FADE_SPEED, 0.0f, 1.0f);
+        double assist = GRAVITY * LOW_SPEED_PULL_UP_LIFT_FRACTION
+                * MathHelper.clamp(pullInput, 0.0f, 1.0f) * climbFactor(currentHealth) * fade;
+        return Math.min(assist, GRAVITY * MAX_PULL_UP_LIFT_FRACTION_OF_GRAVITY);
     }
 }

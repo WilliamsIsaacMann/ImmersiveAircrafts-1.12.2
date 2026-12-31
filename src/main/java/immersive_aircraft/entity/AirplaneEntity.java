@@ -118,6 +118,14 @@ public abstract class AirplaneEntity extends AircraftEntity {
         motionX += acceleration.x;
         motionY += acceleration.y;
         motionZ += acceleration.z;
+        // Pulling up always has some aerodynamic effect, even at low speed, but it is
+        // strictly weaker than gravity until real forward-speed lift takes over.
+        float pullInput = MathHelper.clamp(pressingInterpolatedZ.getSmooth(), 0.0f, 1.0f);
+        if (pullInput > 0.0f) {
+            double forwardSpeed = Math.max(0.0,
+                    new Vec3d(motionX, motionY, motionZ).dotProduct(toVec3d(direction)));
+            motionY += DamagePerformance.pullUpLift(getHealth(), forwardSpeed, pullInput);
+        }
         velocityChanged = true;
     }
 }

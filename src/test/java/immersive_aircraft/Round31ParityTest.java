@@ -194,6 +194,23 @@ public class Round31ParityTest {
     }
 
     @Test
+    public void pullUpLiftExistsAtEverySpeedButNeverBeatsFalling() throws Exception {
+        double zeroSpeed = DamagePerformance.pullUpLift(1.0f, 0.0d, 1.0f);
+        assertTrue(zeroSpeed > 0.0d, "pulling up must have an effect even at zero speed");
+        assertTrue(zeroSpeed < DamagePerformance.GRAVITY, "pull-up lift must be weaker than falling");
+        assertTrue(zeroSpeed <= DamagePerformance.GRAVITY * DamagePerformance.MAX_PULL_UP_LIFT_FRACTION_OF_GRAVITY);
+        assertEquals(zeroSpeed * 0.5d, DamagePerformance.pullUpLift(1.0f, 0.0d, 0.5f), 1e-9d);
+        assertEquals(0.0d, DamagePerformance.pullUpLift(1.0f, 0.0d, 0.0f), 1e-9d);
+        assertEquals(0.0d, DamagePerformance.pullUpLift(0.0f, 0.0d, 1.0f), 1e-9d);
+        double midSpeed = DamagePerformance.pullUpLift(1.0f, 0.25d, 1.0f);
+        assertTrue(midSpeed > 0.0d && midSpeed < zeroSpeed, "assist must taper smoothly with speed");
+        assertEquals(0.0d, DamagePerformance.pullUpLift(1.0f, DamagePerformance.PULL_UP_ASSIST_FADE_SPEED, 1.0f), 1e-9d);
+        assertEquals(0.0d, DamagePerformance.pullUpLift(1.0f, Double.NaN, 1.0f), 1e-9d);
+        assertTrue(source("immersive_aircraft/entity/AirplaneEntity.java")
+                .contains("motionY += DamagePerformance.pullUpLift(getHealth(), forwardSpeed, pullInput)"));
+    }
+
+    @Test
     public void rejectedCustomSmokeAndAerodynamicsAreAbsent() throws Exception {
         String root = source("immersive_aircraft/Main.java");
         assertFalse(root.contains("EngineSmoke"));
