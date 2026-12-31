@@ -23,7 +23,7 @@ public final class Aerodynamics {
     public static final float GRAVITY = 0.04f;
 
     /** Multiplier on {@code VehicleStat.ENGINE_SPEED} for full-power static thrust. */
-    public static final float ENGINE_THRUST_SCALE = 3.05f;
+    public static final float ENGINE_THRUST_SCALE = 3.10f;
 
     /**
      * Airspeed (blocks/tick) at which propeller thrust has lapsed to zero.
@@ -35,8 +35,8 @@ public final class Aerodynamics {
     /** Upstream on-ground propeller efficiency factor. */
     public static final float GROUND_THRUST_FACTOR = 0.75f;
 
-    /** Rocket booster thrust in blocks/tick^2 at full burn (0.05 * 0.66). */
-    public static final float BOOST_THRUST = 0.033f;
+    /** Rocket booster thrust in blocks/tick^2 at full burn (0.05 * 0.90). */
+    public static final float BOOST_THRUST = 0.045f;
 
     /** Firework booster ticks corresponding to full rocket thrust. */
     public static final float BOOST_FULL_TICKS = 100.0f;
@@ -63,16 +63,16 @@ public final class Aerodynamics {
     public static final float LIFT_SCALE = GRAVITY / (2.8f * 2.8f);
 
     /** Parasitic (form + skin friction) drag coefficient, quadratic in airspeed. */
-    public static final float DRAG_PARASITIC = 0.00035f;
+    public static final float DRAG_PARASITIC = 0.00045f;
 
     /** Induced drag coefficient (proportional to CL^2 * v^2). */
-    public static final float DRAG_INDUCED = 0.00024f;
+    public static final float DRAG_INDUCED = 0.00032f;
 
     /** Rolling resistance coefficient of the landing gear, scaled by normal force. */
     public static final float ROLLING_FRICTION = 0.008f;
 
     /** Total linear velocity retention per tick in free air (small numerical damping). */
-    public static final float AIR_LINEAR_DECAY = 0.9988f;
+    public static final float AIR_LINEAR_DECAY = 0.9986f;
 
     /** Extra elevator/rotation authority on the ground at rotation speed (radians). */
     public static final float GROUND_ROTATION_AUTHORITY = 0.02f;
