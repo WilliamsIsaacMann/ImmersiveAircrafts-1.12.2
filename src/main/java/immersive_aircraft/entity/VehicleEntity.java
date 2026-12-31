@@ -702,7 +702,7 @@ public abstract class VehicleEntity extends Entity {
         double pz = center.z + (shape.maxZ - shape.minZ) * (rand.nextDouble() - 0.5) * 1.5;
         Vec3d speed = getSpeedVector();
         Main.engineSmokeEmitter.spawn(world, px, py, pz, speed.x, speed.y, speed.z,
-                1.3f + (1.0f - getHealth()) * 0.8f, 0.55f);
+                2.6f + (1.0f - getHealth()) * 1.2f, 0.90f);
     }
 
     private void tickDamageParticles() {

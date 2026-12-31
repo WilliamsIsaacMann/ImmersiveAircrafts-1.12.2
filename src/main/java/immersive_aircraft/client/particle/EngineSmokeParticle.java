@@ -35,15 +35,22 @@ public class EngineSmokeParticle extends Particle {
     public EngineSmokeParticle(World world, double x, double y, double z,
                                double vx, double vy, double vz, float scale, float darkness) {
         super(world, x, y, z, vx, vy, vz);
-        float s = MathHelper.clamp(scale, 0.25f, 3.0f);
+        float s = MathHelper.clamp(scale, 0.5f, 6.0f);
         setSize(0.25f * s, 0.25f * s);
+        // In 1.12.2 setSize() only sets the collision AABB; Particle.renderParticle
+        // draws a quad with half-edge (0.1 * particleScale), so particleScale MUST be
+        // set explicitly - otherwise every custom Particle renders as a ~0.2-block speck.
+        particleScale = s * (0.8f + 0.4f * rand.nextFloat());
+        canCollide = false;
         setPosition(x, y, z);
         particleMaxAge = 48 + rand.nextInt(32);
         particleGravity = 0.0f;
         heat = 0.6f + 0.4f * rand.nextFloat();
-        float shade = MathHelper.clamp(darkness, 0.25f, 1.0f) * (0.75f + 0.25f * rand.nextFloat());
+        // The CBC late frames are already dark charcoal (RGB 43..86); multiplying them
+        // by a low shade made puffs nearly black and invisible. Keep close to white.
+        float shade = MathHelper.clamp(darkness, 0.35f, 1.0f) * (0.88f + 0.12f * rand.nextFloat());
         setRBGColorF(shade, shade, shade);
-        baseAlpha = 0.9f;
+        baseAlpha = 1.0f;
         setAlphaF(baseAlpha);
         setParticleTexture(EngineSmokeClient.atlasSprite(EngineSmokeClient.FIRST_FRAME));
     }

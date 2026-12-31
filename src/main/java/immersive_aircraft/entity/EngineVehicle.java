@@ -344,13 +344,13 @@ public abstract class EngineVehicle extends InventoryVehicleEntity {
         float power = getEnginePower();
         float damage = Math.max(0.0f, 1.0f - getHealth());
         if (power > 0.05f || damage > 0.1f) {
-            int count = 1 + (int) (engineSpinUpStrength * 4.0f + damage * 3.0f);
+            int count = 2 + (int) (engineSpinUpStrength * 5.0f + damage * 4.0f);
             for (int i = 0; i < count; i++) {
                 Vector4f p = transformPosition(transform, x, y, z);
                 Vector3f vel = transformVector(normalTransform, nx, ny, nz);
                 Vec3d velocity = new Vec3d(motionX, motionY, motionZ);
-                float scale = 0.8f + damage * 1.4f + rand.nextFloat() * 0.5f;
-                float darkness = 0.75f - damage * 0.30f;
+                float scale = 2.4f + damage * 1.6f + rand.nextFloat() * 0.8f;
+                float darkness = 0.95f - damage * 0.08f;
                 Main.engineSmokeEmitter.spawn(world, p.x, p.y, p.z,
                         vel.x + velocity.x, vel.y + velocity.y, vel.z + velocity.z,
                         scale, darkness);

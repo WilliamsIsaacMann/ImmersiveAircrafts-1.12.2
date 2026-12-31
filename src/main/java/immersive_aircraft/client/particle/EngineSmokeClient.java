@@ -28,6 +28,7 @@ public final class EngineSmokeClient {
     public static final int LAST_FRAME = 9;
 
     private static boolean registered = false;
+    private static boolean loggedFirstSpawn = false;
 
     private EngineSmokeClient() {
     }
@@ -52,6 +53,11 @@ public final class EngineSmokeClient {
         if (world != null && world.isRemote) {
             Minecraft.getMinecraft().effectRenderer.addEffect(
                     new EngineSmokeParticle(world, x, y, z, vx, vy, vz, scale, darkness));
+            if (!loggedFirstSpawn) {
+                loggedFirstSpawn = true;
+                Main.LOGGER.info("[immersive_aircraft] CBC engine smoke spawned: pos=({:.2f},{:.2f},{:.2f}) scale={:.2f} shade={:.2f} sprite={}",
+                        x, y, z, scale, darkness, spriteName(FIRST_FRAME));
+            }
         }
     }
 

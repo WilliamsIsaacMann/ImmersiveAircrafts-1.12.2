@@ -82,6 +82,9 @@ public class EngineSmokeParityTest {
         assertTrue(client.contains("TextureStitchEvent.Pre") && client.contains("registerSprite"));
         assertTrue(client.contains("Main.engineSmokeEmitter = EngineSmokeClient::spawn"));
         assertTrue(particle.contains("getFXLayer()") && particle.contains("return 1;"));
+        assertTrue(particle.contains("particleScale = s *"),
+                "1.12.2 setSize only sets the collision AABB; particleScale drives the rendered quad size");
+        assertTrue(particle.contains("baseAlpha = 1.0f"));
         assertTrue(clientMain.contains("EngineSmokeClient.install()"));
         assertTrue(engine.contains("Main.engineSmokeEmitter.spawn"));
         assertTrue(vehicle.contains("emitDamageSmoke()"));
