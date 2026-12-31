@@ -79,12 +79,11 @@ public final class SlotPredicates {
         return stack -> true;
     }
 
-    /** Accepts vanilla torches by item identity, registry name or OreDictionary torch entry. */
+    /** Accepts vanilla torches by item identity or registry name (no OreDictionary class init). */
     public static boolean isTorch(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return false;
         return stack.getItem() == Item.getItemFromBlock(Blocks.TORCH)
-                || matchesId(stack, "minecraft:torch")
-                || OreDictionary.itemMatches(new ItemStack(Blocks.TORCH), stack, false);
+                || matchesId(stack, "minecraft:torch");
     }
 
     public static boolean isWeapon(ItemStack stack) {
