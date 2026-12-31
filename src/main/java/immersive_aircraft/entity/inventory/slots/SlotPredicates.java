@@ -5,6 +5,8 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import immersive_aircraft.item.upgrade.VehicleUpgradeRegistry;
+import net.minecraft.init.Blocks;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemBanner;
 import net.minecraft.item.ItemDye;
 import net.minecraft.item.ItemFirework;
@@ -72,9 +74,17 @@ public final class SlotPredicates {
             return stack -> stack != null && !stack.isEmpty() && stack.getItem() instanceof ItemDye;
         }
         if ("torch".equals(type)) {
-            return stack -> matchesId(stack, "minecraft:torch");
+            return SlotPredicates::isTorch;
         }
         return stack -> true;
+    }
+
+    /** Accepts vanilla torches by item identity, registry name or OreDictionary torch entry. */
+    public static boolean isTorch(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return false;
+        return stack.getItem() == Item.getItemFromBlock(Blocks.TORCH)
+                || matchesId(stack, "minecraft:torch")
+                || OreDictionary.itemMatches(new ItemStack(Blocks.TORCH), stack, false);
     }
 
     public static boolean isWeapon(ItemStack stack) {

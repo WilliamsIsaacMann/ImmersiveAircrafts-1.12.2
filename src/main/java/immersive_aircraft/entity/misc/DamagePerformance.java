@@ -14,10 +14,8 @@ public final class DamagePerformance {
     public static final float BASE_SPEED_FACTOR = 0.90f;
     /** At zero health the aircraft retains 20% of its healthy speed. */
     public static final float MIN_HEALTH_SPEED = 0.20f;
-    /** Lift decays harder than speed so a wrecked aircraft cannot stay airborne. */
-    public static final float MIN_HEALTH_LIFT = 0.15f;
     /** Yaw/pitch/roll authority decays gradually with structural damage. */
-    public static final float MIN_HEALTH_CONTROL = 0.35f;
+    public static final float MIN_HEALTH_CONTROL = 0.20f;
 
     private DamagePerformance() {
     }
@@ -44,12 +42,18 @@ public final class DamagePerformance {
         return healthSpeed(currentHealth);
     }
 
-    /** Lift and glide efficiency scale, tumbling down to 15% at zero health. */
+    /** Lift and glide efficiency collapse quadratically with damage (0 at zero health). */
     public static float liftFactor(float currentHealth) {
-        return MIN_HEALTH_LIFT + (1.0f - MIN_HEALTH_LIFT) * health(currentHealth);
+        float h = health(currentHealth);
+        return h * h;
     }
 
-    /** Steering and roll authority scale, down to 35% at zero health. */
+    /** Upward thrust from pulling up collapses with lift, so a wreck cannot climb. */
+    public static float climbFactor(float currentHealth) {
+        return liftFactor(currentHealth);
+    }
+
+    /** Steering and roll authority scale, down to 20% at zero health. */
     public static float controlFactor(float currentHealth) {
         return MIN_HEALTH_CONTROL + (1.0f - MIN_HEALTH_CONTROL) * health(currentHealth);
     }

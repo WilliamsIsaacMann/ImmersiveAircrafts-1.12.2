@@ -1,7 +1,7 @@
 package immersive_aircraft.client;
 
 import immersive_aircraft.entity.InventoryVehicleEntity;
-import immersive_aircraft.entity.inventory.VehicleInventoryDescription;
+import immersive_aircraft.entity.inventory.slots.SlotPredicates;
 import net.minecraft.entity.Entity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.math.BlockPos;
@@ -106,8 +106,8 @@ public final class TorchLightManager {
     }
 
     private static boolean hasTorch(InventoryVehicleEntity vehicle) {
-        for (ItemStack stack : vehicle.getSlots(VehicleInventoryDescription.TORCH)) {
-            if (stack != null && !stack.isEmpty()) {
+        for (int i = 0; i < vehicle.getSizeInventory(); i++) {
+            if (SlotPredicates.isTorch(vehicle.getStackInSlot(i))) {
                 return true;
             }
         }

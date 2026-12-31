@@ -110,8 +110,11 @@ public abstract class AirplaneEntity extends AircraftEntity {
                     * pressingInterpolatedZ.getSmooth() * (1.0f - getEnginePower()) * performance;
         }
 
-        // accelerate
+        // accelerate (upward pull-up thrust requires intact lift; a wreck cannot climb)
         Vector3f acceleration = direction.copy().mul(thrust);
+        if (acceleration.y > 0.0f) {
+            acceleration.y *= DamagePerformance.climbFactor(getHealth());
+        }
         motionX += acceleration.x;
         motionY += acceleration.y;
         motionZ += acceleration.z;

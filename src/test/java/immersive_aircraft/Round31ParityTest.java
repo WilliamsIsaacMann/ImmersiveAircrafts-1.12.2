@@ -3,8 +3,15 @@ package immersive_aircraft;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import immersive_aircraft.entity.inventory.SparseSimpleInventory;
 import immersive_aircraft.entity.inventory.VehicleInventoryDescription;
+import immersive_aircraft.entity.inventory.slots.SlotPredicates;
 import immersive_aircraft.entity.misc.DamagePerformance;
+import immersive_aircraft.entity.misc.VehicleData;
+import io.netty.buffer.Unpooled;
+import net.minecraft.init.Blocks;
+import net.minecraft.item.ItemStack;
+import net.minecraft.network.PacketBuffer;
 import org.junit.jupiter.api.Test;
 
 import java.io.InputStream;
@@ -32,17 +39,20 @@ public class Round31ParityTest {
     public void damagePerformanceIsTenPercentCalmerAndDecaysToTwentyPercent() {
         assertEquals(0.90f, DamagePerformance.BASE_SPEED_FACTOR, 1e-5f);
         assertEquals(0.20f, DamagePerformance.MIN_HEALTH_SPEED, 1e-5f);
-        assertEquals(0.15f, DamagePerformance.MIN_HEALTH_LIFT, 1e-5f);
-        assertEquals(0.35f, DamagePerformance.MIN_HEALTH_CONTROL, 1e-5f);
+        assertEquals(0.20f, DamagePerformance.MIN_HEALTH_CONTROL, 1e-5f);
 
         assertEquals(0.90f, DamagePerformance.speedFactor(1.0f), 1e-5f);
         assertEquals(0.18f, DamagePerformance.speedFactor(0.0f), 1e-5f);
         assertEquals(0.20f, DamagePerformance.boostFactor(0.0f), 1e-5f);
         assertEquals(1.0f, DamagePerformance.boostFactor(1.0f), 1e-5f);
-        assertEquals(0.15f, DamagePerformance.liftFactor(0.0f), 1e-5f);
-        assertEquals(0.35f, DamagePerformance.controlFactor(0.0f), 1e-5f);
+        // Lift and climb collapse quadratically: pulling up cannot lift a wreck.
+        assertEquals(1.0f, DamagePerformance.liftFactor(1.0f), 1e-5f);
+        assertEquals(0.25f, DamagePerformance.liftFactor(0.5f), 1e-5f);
+        assertEquals(0.0f, DamagePerformance.liftFactor(0.0f), 1e-5f);
+        assertEquals(0.0f, DamagePerformance.climbFactor(0.0f), 1e-5f);
+        assertEquals(0.25f, DamagePerformance.climbFactor(0.5f), 1e-5f);
+        assertEquals(0.20f, DamagePerformance.controlFactor(0.0f), 1e-5f);
 
-        // Monotonic degradation from full health down to a wreck.
         float previousSpeed = DamagePerformance.speedFactor(1.0f);
         float previousLift = DamagePerformance.liftFactor(1.0f);
         float previousControl = DamagePerformance.controlFactor(1.0f);
@@ -54,11 +64,11 @@ public class Round31ParityTest {
             assertTrue(speed < previousSpeed, "speed must degrade monotonically");
             assertTrue(lift < previousLift, "lift must degrade monotonically");
             assertTrue(control < previousControl, "control must degrade monotonically");
+            assertEquals(lift, DamagePerformance.climbFactor(h), 1e-5f);
             previousSpeed = speed;
             previousLift = lift;
             previousControl = control;
         }
-        // Out-of-range / NaN health is clamped to the healthy end.
         assertEquals(DamagePerformance.speedFactor(1.0f), DamagePerformance.speedFactor(2.0f), 1e-5f);
         assertEquals(DamagePerformance.speedFactor(1.0f), DamagePerformance.speedFactor(Float.NaN), 1e-5f);
         assertEquals(DamagePerformance.speedFactor(0.0f), DamagePerformance.speedFactor(-3.0f), 1e-5f);
@@ -74,6 +84,8 @@ public class Round31ParityTest {
         assertTrue(airplane.contains("ENGINE_SPEED_TO_MAX_SPEED = 500.0f"));
         assertTrue(airplane.contains("DamagePerformance.speedFactor(getHealth())"));
         assertTrue(airplane.contains("DamagePerformance.liftFactor(getHealth())"));
+        assertTrue(airplane.contains("if (acceleration.y > 0.0f)"));
+        assertTrue(airplane.contains("acceleration.y *= DamagePerformance.climbFactor(getHealth());"));
         assertTrue(aircraft.contains("DamagePerformance.controlFactor(getHealth())"));
         assertTrue(aircraft.contains("DamagePerformance.liftFactor(getHealth())"));
         assertTrue(inventory.contains("float thrust = 0.05f * getBoost() / 100.0f * DamagePerformance.boostFactor(getHealth());"));
@@ -100,14 +112,37 @@ public class Round31ParityTest {
         assertEquals(1, torches, "dedicated torch slot");
         assertNotNull(VehicleInventoryDescription.SLOT_TYPES.get("torch"));
         assertNotNull(VehicleInventoryDescription.SLOT_DECODER.get("torch"));
-        assertTrue(source("immersive_aircraft/entity/inventory/slots/SlotPredicates.java")
-                .contains("matchesId(stack, \"minecraft:torch\")"));
-        assertTrue(source("immersive_aircraft/entity/inventory/slots/TypedSlotDescription.java")
-                .contains("\"booster\".equals(type) || \"torch\".equals(type)"));
         assertTrue(source("immersive_aircraft/client/gui/SlotRenderer.java").contains("register(\"torch\""));
         String lang = new String(Files.readAllBytes(
                 Paths.get("src/main/resources/assets/immersive_aircraft/lang/en_us.lang")), StandardCharsets.UTF_8);
         assertTrue(lang.contains("immersive_aircraft.slot.torch="));
+    }
+
+    @Test
+    public void vanillaTorchCanActuallyBeInsertedIntoTheTorchSlot() throws Exception {
+        ItemStack torch = new ItemStack(Blocks.TORCH);
+        assertTrue(SlotPredicates.isTorch(torch), "vanilla torch must satisfy SlotPredicates.isTorch");
+        assertTrue(SlotPredicates.forType("torch").test(torch));
+        assertFalse(SlotPredicates.isTorch(ItemStack.EMPTY));
+        assertFalse(SlotPredicates.isTorch(new ItemStack(Blocks.DIRT)));
+
+        VehicleData data = new VehicleData(biplaneJson());
+        SparseSimpleInventory inventory = new SparseSimpleInventory(data.getInventoryDescription().getInventorySize());
+        net.minecraft.inventory.Slot slot = data.getInventoryDescription().getSlots("torch").get(0)
+                .getSlot(inventory);
+        assertTrue(slot.isItemValid(torch), "GUI torch slot must accept a vanilla torch");
+        assertEquals(64, slot.getSlotStackLimit());
+        slot.putStack(torch.copy());
+        assertEquals(torch.getItem(), inventory.getStackInSlot(slot.getSlotIndex()).getItem());
+
+        // Client-side network decode path must keep the exact same torch predicate.
+        PacketBuffer buffer = new PacketBuffer(Unpooled.buffer());
+        data.encode(buffer);
+        VehicleData decoded = new VehicleData(buffer);
+        net.minecraft.inventory.Slot decodedSlot = decoded.getInventoryDescription().getSlots("torch").get(0)
+                .getSlot(new SparseSimpleInventory(decoded.getInventoryDescription().getInventorySize()));
+        assertTrue(decodedSlot.isItemValid(torch), "network-decoded torch slot must accept a vanilla torch");
+        assertEquals(64, decodedSlot.getSlotStackLimit());
     }
 
     @Test
@@ -118,7 +153,7 @@ public class Round31ParityTest {
         assertTrue(manager.contains("world.setLightFor(EnumSkyBlock.BLOCK, pos, want)"));
         assertTrue(manager.contains("world.setLightFor(EnumSkyBlock.BLOCK, pos, original)"));
         assertTrue(manager.contains("originalLight.put(pos, current)"));
-        assertTrue(manager.contains("VehicleInventoryDescription.TORCH"));
+        assertTrue(manager.contains("SlotPredicates.isTorch(vehicle.getStackInSlot(i))"));
         assertTrue(clientMain.contains("TorchLightManager.instance().update(client.world)"));
     }
 
