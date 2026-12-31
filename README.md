@@ -48,8 +48,18 @@ shared by the entity physics and the JUnit runway simulator:
 
 | Configuration | Ground roll to rotation | Rotation speed | Max airspeed |
 |---|---|---|---|
-| Full throttle, no booster | ~200 blocks (~7.2 s) | ~2.7 blocks/tick (54 blocks/s) | ~4.5 blocks/tick (90 blocks/s) |
-| Full throttle + fastest firework booster | ~70 blocks (~2.6 s) | ~2.7 blocks/tick (54 blocks/s) | ~5.0 blocks/tick (100 blocks/s) |
+| Full throttle, no booster | ~197 blocks (~7.4 s) | ~2.27 blocks/tick (45 blocks/s) | ~2.95 blocks/tick (59 blocks/s) |
+| Full throttle + fastest firework booster | ~72 blocks (~3.0 s) | ~2.29 blocks/tick (46 blocks/s) | ~3.23 blocks/tick (65 blocks/s) |
+
+**Round 27 handling & stability:** yaw is rate-limited to 1.2 deg/tick and pitch to
+0.70 deg/tick with smoothed input deflection (~1.25 s to full), pitch clamped to
+-18..+20 deg with gentle auto-leveling. On takeoff the plane holds a fixed -5 deg
+automatic climb and **locks manual up/down steering** until it passes the takeoff limit
+(`speed >= 2.60 blocks/tick` and `height >= 12 blocks` above the runway), then logs
+`takeoff climb-out complete: manual pitch unlocked`. Total velocity is hard-capped at
+3.5 blocks/tick, a 1.0 block/tick air momentum floor prevents dead stops with power on,
+and airborne horizontal collisions retain 55% damped momentum instead of zeroing it —
+preventing full stops while crossing freshly generated chunks.
 
 Physics: wing lift scales with v^2 and angle of attack (6.9 deg incidence, stall past 16 deg
 with post-stall lift loss), parasitic + induced drag are quadratic in airspeed, propeller thrust
