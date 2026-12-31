@@ -130,8 +130,8 @@ public class Round26ParityTest {
             try (InputStream in = Files.newInputStream(path)) {
                 BufferedImage image = ImageIO.read(in);
                 assertNotNull(image, "Invalid PNG: " + path);
-                assertEquals(16, image.getWidth(), path);
-                assertEquals(16, image.getHeight(), path);
+                assertEquals(16, image.getWidth(), path.toString());
+                assertEquals(16, image.getHeight(), path.toString());
             }
         }
     }
