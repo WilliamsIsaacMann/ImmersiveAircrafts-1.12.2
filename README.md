@@ -41,6 +41,33 @@ category and their exact stat deltas loaded from `data/immersive_aircraft/aircra
 recipes, and the close 1.12.2 replacements used for the ingredients that do not exist in
 vanilla 1.12.2.
 
+## Runway acceleration, aerodynamics & engine smoke (round 26)
+
+The biplane now uses a pure-Java aerodynamic model (`immersive_aircraft.entity.misc.Aerodynamics`)
+shared by the entity physics and the JUnit runway simulator:
+
+| Configuration | Ground roll to rotation | Rotation speed | Max airspeed |
+|---|---|---|---|
+| Full throttle, no booster | ~200 blocks (~7.2 s) | ~2.7 blocks/tick (54 blocks/s) | ~4.5 blocks/tick (90 blocks/s) |
+| Full throttle + fastest firework booster | ~70 blocks (~2.6 s) | ~2.7 blocks/tick (54 blocks/s) | ~5.0 blocks/tick (100 blocks/s) |
+
+Physics: wing lift scales with v^2 and angle of attack (6.9 deg incidence, stall past 16 deg
+with post-stall lift loss), parasitic + induced drag are quadratic in airspeed, propeller thrust
+lapses linearly to zero at 6 blocks/tick, rolling resistance is proportional to the normal force
+(weight minus lift) and vanishes at rotation, and velocity steering only becomes effective near
+flying speed. Engine spool-up (`enginePower`) is unchanged from upstream, so acceleration builds
+progressively over the whole runway. Booster thrust is fixed at full burn — extra fireworks extend
+burn duration and post-liftoff speed, not runway acceleration, preserving the ~70-block minimum.
+
+Broken/damaged aircraft no longer emit `FLAME` particles. Both the running engine and damaged
+exhausts emit real CBC-textured smoke puffs copied verbatim from CreateBigCannonsTNT
+(`assets/immersive_aircraft/textures/particle/engine_smoke_0..9.png`, MIT assets by asd.itamio),
+registered into the 1.12.2 block texture atlas via `TextureStitchEvent.Pre` and rendered on FX
+layer 1 by `EngineSmokeParticle` (momentum drag, heat buoyancy, turbulence, 40% alpha hold then
+fade, slow expansion). Frames start at 4 (dark warm exhaust) and end at 9 (cool gray smoke) so
+there is no fire flash; all client-only references stay behind `Main.EngineSmokeEmitter` so
+dedicated-server `SideTransformer` is unaffected.
+
 ## Building / verification
 
 **Never build locally** (workspace `GITHUB_ONLY_POLICY.md`). Push to GitHub and verify with Actions:
