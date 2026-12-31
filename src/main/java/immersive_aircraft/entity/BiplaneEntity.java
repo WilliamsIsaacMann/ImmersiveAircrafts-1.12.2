@@ -32,8 +32,9 @@ public class BiplaneEntity extends AirplaneEntity {
 
         if (!loggedSmokeTelemetry) {
             loggedSmokeTelemetry = true;
-            Main.LOGGER.info("[immersive_aircraft] biplane smoke telemetry: pos=({:.1f},{:.1f},{:.1f}) health={:.2f} power={:.2f} start<=70% critical<=20% emitter={}",
-                    posX, posY, posZ, getHealth(), getEnginePower(), Main.engineSmokeEmitter != null);
+            Main.LOGGER.info(String.format(java.util.Locale.ROOT,
+                    "[immersive_aircraft] biplane smoke telemetry: pos=(%.1f,%.1f,%.1f) health=%.2f power=%.2f start<=70%% critical<=20%% emitter=%b",
+                    posX, posY, posZ, getHealth(), getEnginePower(), Main.engineSmokeEmitter != null));
         }
 
         float sign = ticksExisted % 2 == 0 ? -1.0f : 1.0f;
