@@ -7,6 +7,7 @@ import net.minecraft.util.ResourceLocation;
 import net.minecraft.world.World;
 import net.minecraftforge.client.event.TextureStitchEvent;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.common.gameevent.TickEvent;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 
@@ -46,6 +47,16 @@ public final class EngineSmokeClient {
     public static void install() {
         Main.engineSmokeEmitter = EngineSmokeClient::spawn;
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(new Listener());
+        installParticleManager();
+    }
+
+    /** Vanilla recreates effectRenderer on every world load; keep ours installed. */
+    private static void installParticleManager() {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc != null && mc.world != null && !(mc.effectRenderer instanceof EngineSmokeParticleManager)) {
+            mc.effectRenderer = new EngineSmokeParticleManager(mc.world, mc.renderEngine);
+            Main.LOGGER.info("[immersive_aircraft] engine smoke alpha compositing active: depthMask=false sorted back-to-front");
+        }
     }
 
     /** Spawns a smoke puff on the client; called through {@link Main.EngineSmokeEmitter}. */
@@ -68,6 +79,13 @@ public final class EngineSmokeClient {
 
     @SideOnly(Side.CLIENT)
     public static final class Listener {
+        @SubscribeEvent
+        public void onClientTick(TickEvent.ClientTickEvent event) {
+            if (event.phase == TickEvent.Phase.START) {
+                installParticleManager();
+            }
+        }
+
         @SubscribeEvent
         public void onTextureStitch(TextureStitchEvent.Pre event) {
             if (!"textures".equals(event.getMap().getBasePath())) {

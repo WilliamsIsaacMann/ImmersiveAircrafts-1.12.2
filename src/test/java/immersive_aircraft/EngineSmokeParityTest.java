@@ -115,4 +115,32 @@ public class EngineSmokeParityTest {
         assertFalse(engine.contains("if (!isWithinParticleRange()"),
                 "1.12.2 WorldClient.tickEntities already restricts ticking to loaded entities");
     }
+
+    @Test
+    public void smokeAlphaCompositingVariationAndDamageSpeedPenalty() throws IOException {
+        String manager = readSource("/immersive_aircraft/client/particle/EngineSmokeParticleManager.java");
+        String client = readSource("/immersive_aircraft/client/particle/EngineSmokeClient.java");
+        String particle = readSource("/immersive_aircraft/client/particle/EngineSmokeParticle.java");
+        String engine = readSource("/immersive_aircraft/entity/EngineVehicle.java");
+        String airplane = readSource("/immersive_aircraft/entity/AirplaneEntity.java");
+        String vehicle = readSource("/immersive_aircraft/entity/VehicleEntity.java");
+
+        assertTrue(manager.contains("GlStateManager.depthMask(false)"),
+                "Translucent smoke must not write depth or it hides puffs behind it");
+        assertTrue(manager.contains("smoke.sort(backToFront)"), "Smoke must blend back-to-front");
+        assertTrue(client.contains("EngineSmokeParticleManager"));
+        assertTrue(particle.contains("particleMaxAge = 30 + rand.nextInt(110)")
+                && particle.contains("expansionPerTick =")
+                && particle.contains("buoyancy =")
+                && particle.contains("startFrame ="));
+        assertTrue(engine.contains("smokeSpawnCredit")
+                && engine.contains("0.35f + 1.30f * rand.nextFloat()"),
+                "Smoke spawn timing must be paced and randomized");
+        assertTrue(engine.contains("if (power <= 0.05f && !damaged)"),
+                "Pristine stationary plane must never smoke");
+        assertFalse(vehicle.contains("emitDamageSmoke();\n"),
+                "Damage smoke must not be emitted twice per tick");
+        assertTrue(airplane.contains("float healthSpeed = 0.45f + 0.55f"),
+                "Injured aircraft must lose speed");
+    }
 }

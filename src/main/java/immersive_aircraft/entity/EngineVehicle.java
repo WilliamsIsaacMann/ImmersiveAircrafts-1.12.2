@@ -48,6 +48,8 @@ public abstract class EngineVehicle extends InventoryVehicleEntity {
     public final InterpolatedFloat engineRotation = new InterpolatedFloat();
     public final InterpolatedFloat enginePower = new InterpolatedFloat(20.0f);
     public float engineSpinUpStrength = 0.0f;
+    /** Fractional spawn credit for randomized, paced smoke puffs (one exhaust). */
+    private float smokeSpawnCredit = 0.0f;
     public float engineSound = 0.0f;
     public int mainWarning = 0;
     public int mslWarning = 0;
@@ -353,23 +355,44 @@ public abstract class EngineVehicle extends InventoryVehicleEntity {
         float health = getHealth();
         float damage = Math.max(0.0f, 1.0f - health);
         boolean critical = health <= SMOKE_CRITICAL_HEALTH;
-        // Damage smoke begins at 70% health and thickens toward 20%; at or below
-        // 20% health the engine emits continuously regardless of engine power.
-        boolean damagedSmoke = health <= SMOKE_START_HEALTH
-                && (critical || rand.nextFloat() > health);
-        if (power > 0.05f || critical || damagedSmoke) {
-            int count = (critical ? 6 : 2) + (int) (engineSpinUpStrength * 5.0f + damage * 4.0f);
-            for (int i = 0; i < count; i++) {
-                Vector4f p = transformPosition(transform, x, y, z);
-                Vector3f vel = transformVector(normalTransform, nx, ny, nz);
-                Vec3d velocity = new Vec3d(motionX, motionY, motionZ);
-                float scale = (critical ? 3.2f : 2.4f) + damage * 1.6f + rand.nextFloat() * 0.8f;
-                float darkness = 0.95f - damage * 0.08f;
-                Main.engineSmokeEmitter.spawn(world, p.x, p.y, p.z,
-                        vel.x + velocity.x, vel.y + velocity.y, vel.z + velocity.z,
-                        scale, darkness);
-            }
+        boolean damaged = health <= SMOKE_START_HEALTH;
+        // A pristine plane with the engine off never smokes.
+        if (power <= 0.05f && !damaged) {
+            smokeSpawnCredit = 0.0f;
+            return;
         }
+
+        // Paced, randomized spawn timing: base puffs/tick with a 0.35..1.65
+        // per-tick jitter so gaps and bursts vary organically instead of a
+        // fixed dense stream. Damage smoke starts at <=70% health and thickens
+        // toward <=20%, where smoke is guaranteed but still sparse.
+        float rate = 0.0f;
+        if (damaged) {
+            float severity = (SMOKE_START_HEALTH - health) / (SMOKE_START_HEALTH - SMOKE_CRITICAL_HEALTH);
+            rate = critical ? 0.65f : 0.10f + 0.35f * MathHelper.clamp(severity, 0.0f, 1.0f);
+        } else {
+            rate = 0.10f + 0.16f * engineSpinUpStrength;
+        }
+        smokeSpawnCredit = Math.min(2.0f, smokeSpawnCredit + rate * (0.35f + 1.30f * rand.nextFloat()));
+        if (smokeSpawnCredit < 1.0f) {
+            return;
+        }
+        smokeSpawnCredit -= 1.0f;
+
+        Vector4f p = transformPosition(transform, x, y, z);
+        Vector3f vel = transformVector(normalTransform, nx, ny, nz);
+        Vec3d velocity = new Vec3d(motionX, motionY, motionZ);
+        float scale = (critical ? 2.6f : 1.9f) + damage * 1.4f;
+        float darkness = 0.92f - damage * 0.10f;
+        double jitter = 0.06d;
+        Main.engineSmokeEmitter.spawn(world,
+                p.x + (rand.nextDouble() - 0.5d) * 0.12d,
+                p.y + (rand.nextDouble() - 0.5d) * 0.12d,
+                p.z + (rand.nextDouble() - 0.5d) * 0.12d,
+                vel.x + velocity.x + (rand.nextDouble() - 0.5d) * jitter,
+                vel.y + velocity.y + (rand.nextDouble() - 0.5d) * jitter * 0.5d,
+                vel.z + velocity.z + (rand.nextDouble() - 0.5d) * jitter,
+                scale, darkness);
     }
 
     @Override

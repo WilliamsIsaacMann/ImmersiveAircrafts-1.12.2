@@ -706,12 +706,8 @@ public abstract class VehicleEntity extends Entity {
     }
 
     private void tickDamageParticles() {
-        float health = getHealth();
-        if (world.isRemote && health <= EngineVehicle.SMOKE_START_HEALTH
-                && (health <= EngineVehicle.SMOKE_CRITICAL_HEALTH || rand.nextFloat() > health)) {
-            emitDamageSmoke();
-        }
-
+        // Engine/damage smoke is paced by EngineVehicle.emitSmokeParticle's
+        // spawn credit; ticking emitDamageSmoke here would double density.
         if (isInWater() && drowning < 200) {
             drowning++;
             for (AxisAlignedBB shape : getShapes()) {
