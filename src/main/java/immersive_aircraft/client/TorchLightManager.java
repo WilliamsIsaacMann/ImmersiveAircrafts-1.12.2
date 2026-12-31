@@ -163,7 +163,7 @@ public final class TorchLightManager {
                     if (dist > r) {
                         continue;
                     }
-                    int light = Math.max(1, Math.round(MAX_LIGHT * (1.0 - dist / (r + 1.0))));
+                    int light = Math.max(1, (int) Math.round(MAX_LIGHT * (1.0 - dist / (r + 1.0))));
                     BlockPos pos = new BlockPos(bx + dx, by + dy, bz + dz);
                     if (!world.isBlockLoaded(pos)) {
                         continue;
