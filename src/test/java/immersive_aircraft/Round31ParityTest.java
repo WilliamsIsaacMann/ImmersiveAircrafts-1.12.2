@@ -120,6 +120,9 @@ public class Round31ParityTest {
 
     @Test
     public void vanillaTorchCanActuallyBeInsertedIntoTheTorchSlot() throws Exception {
+        if (!net.minecraft.init.Bootstrap.isRegistered()) {
+            net.minecraft.init.Bootstrap.register();
+        }
         ItemStack torch = new ItemStack(Blocks.TORCH);
         assertTrue(SlotPredicates.isTorch(torch), "vanilla torch must satisfy SlotPredicates.isTorch");
         assertTrue(SlotPredicates.forType("torch").test(torch));
