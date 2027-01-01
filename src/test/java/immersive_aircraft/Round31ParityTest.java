@@ -51,16 +51,21 @@ public class Round31ParityTest {
         assertEquals(0.90f, DamagePerformance.speedFactor(0.85f), 1e-5f);
         assertEquals(DamagePerformance.TAKEOFF_LIFT_COMPENSATION, DamagePerformance.liftFactor(0.85f), 1e-5f);
         assertEquals(DamagePerformance.TAKEOFF_LIFT_COMPENSATION, DamagePerformance.climbFactor(0.85f), 1e-5f);
-        // Below tolerance lift degrades as integrity^1.5 and climb linearly; a wreck has none.
-        // At full health takeoff compensation keeps lift saturation reachable at 10% calmer cruise.
+        // Below tolerance lift and climb degrade linearly but keep positive floors so a
+        // wreck still generates slow lift; full health keeps takeoff compensation unchanged.
         float tHalf = 0.5f / DamagePerformance.DAMAGE_TOLERANCE;
-        assertEquals(DamagePerformance.TAKEOFF_LIFT_COMPENSATION, DamagePerformance.liftFactor(1.0f), 1e-5f);
-        assertEquals(DamagePerformance.TAKEOFF_LIFT_COMPENSATION * tHalf * (float) Math.sqrt(tHalf),
+        float comp = DamagePerformance.TAKEOFF_LIFT_COMPENSATION;
+        assertEquals(comp, DamagePerformance.liftFactor(1.0f), 1e-5f);
+        assertEquals(comp * (DamagePerformance.MIN_HEALTH_LIFT
+                        + (1.0f - DamagePerformance.MIN_HEALTH_LIFT) * tHalf),
                 DamagePerformance.liftFactor(0.5f), 1e-5f);
-        assertEquals(DamagePerformance.TAKEOFF_LIFT_COMPENSATION * tHalf,
+        assertEquals(comp * (DamagePerformance.MIN_HEALTH_CLIMB
+                        + (1.0f - DamagePerformance.MIN_HEALTH_CLIMB) * tHalf),
                 DamagePerformance.climbFactor(0.5f), 1e-5f);
-        assertEquals(0.0f, DamagePerformance.liftFactor(0.0f), 1e-5f);
-        assertEquals(0.0f, DamagePerformance.climbFactor(0.0f), 1e-5f);
+        assertEquals(comp * DamagePerformance.MIN_HEALTH_LIFT, DamagePerformance.liftFactor(0.0f), 1e-5f);
+        assertEquals(comp * DamagePerformance.MIN_HEALTH_CLIMB, DamagePerformance.climbFactor(0.0f), 1e-5f);
+        assertTrue(DamagePerformance.liftFactor(0.0f) > 0.0f, "a wreck must still have slow lift");
+        assertTrue(DamagePerformance.climbFactor(0.0f) > 0.0f, "a wreck must still have slow climb");
         assertEquals(0.45f, DamagePerformance.controlFactor(0.0f), 1e-5f);
         assertEquals(1.0f, DamagePerformance.startupDelayFactor(1.0f), 1e-5f);
         assertEquals(4.0f, DamagePerformance.startupDelayFactor(0.0f), 1e-5f);
@@ -83,7 +88,7 @@ public class Round31ParityTest {
             assertTrue(lift <= previousLift, "lift must degrade monotonically");
             assertTrue(climb <= previousClimb, "climb must degrade monotonically");
             assertTrue(control <= previousControl, "control must degrade monotonically");
-            assertTrue(lift <= climb, "lift must not exceed climb authority");
+            assertTrue(climb <= lift, "climb authority must not exceed lift efficiency");
             if (h < DamagePerformance.DAMAGE_TOLERANCE) {
                 assertTrue(speed < previousSpeed, "speed must fall below the tolerance window");
                 assertTrue(lift < previousLift, "lift must fall below the tolerance window");
@@ -154,16 +159,20 @@ public class Round31ParityTest {
         assertTrue(mildUpwardThrust > mildGravity,
                 "mild damage must remain climbable (up=" + mildUpwardThrust + ", gravity=" + mildGravity + ")");
 
-        // At half health it should struggle, and at zero health lift/climb are gone with 85% speed.
+        // At half health climb authority is reduced but still positive (slow lift), and at
+        // zero health lift/climb keep positive floors while speed retains 85% of healthy.
         float heavy = 0.5f;
         double heavyLift = cruise * 0.15 * 10.0 * DamagePerformance.liftFactor(heavy);
-        double heavyGravity = DamagePerformance.GRAVITY * (1.0 - Math.min(1.0, heavyLift));
         double heavyUpwardThrust = engineSpeed * 1.25
                 * DamagePerformance.speedFactor(heavy) * DamagePerformance.climbFactor(heavy)
                 * Math.sin(Math.toRadians(20.0));
-        assertTrue(heavyUpwardThrust < heavyGravity, "half-health plane must struggle to climb");
-        assertEquals(0.0f, DamagePerformance.liftFactor(0.0f), 1e-6f);
-        assertEquals(0.0f, DamagePerformance.climbFactor(0.0f), 1e-6f);
+        assertTrue(heavyUpwardThrust > 0.0d, "a damaged plane must still produce slow climb");
+        assertTrue(heavyUpwardThrust < mildUpwardThrust, "climb must weaken relative to mild damage");
+        assertTrue(heavyLift < mildLift, "lift must weaken relative to mild damage");
+        assertEquals(DamagePerformance.TAKEOFF_LIFT_COMPENSATION * DamagePerformance.MIN_HEALTH_LIFT,
+                DamagePerformance.liftFactor(0.0f), 1e-6f);
+        assertEquals(DamagePerformance.TAKEOFF_LIFT_COMPENSATION * DamagePerformance.MIN_HEALTH_CLIMB,
+                DamagePerformance.climbFactor(0.0f), 1e-6f);
         assertEquals(0.85f * DamagePerformance.speedFactor(1.0f), DamagePerformance.speedFactor(0.0f), 1e-6f);
     }
 
@@ -269,7 +278,10 @@ public class Round31ParityTest {
         assertTrue(zeroSpeed <= DamagePerformance.GRAVITY * DamagePerformance.MAX_PULL_UP_LIFT_FRACTION_OF_GRAVITY);
         assertEquals(zeroSpeed * 0.5d, DamagePerformance.pullUpLift(1.0f, 0.0d, 0.5f), 1e-9d);
         assertEquals(0.0d, DamagePerformance.pullUpLift(1.0f, 0.0d, 0.0f), 1e-9d);
-        assertEquals(0.0d, DamagePerformance.pullUpLift(0.0f, 0.0d, 1.0f), 1e-9d);
+        double wreckPull = DamagePerformance.pullUpLift(0.0f, 0.0d, 1.0f);
+        assertTrue(wreckPull > 0.0d && wreckPull < zeroSpeed,
+                "a wreck keeps a small pull-up floor, weaker than a healthy plane");
+        assertTrue(wreckPull < DamagePerformance.GRAVITY * DamagePerformance.MAX_PULL_UP_LIFT_FRACTION_OF_GRAVITY);
         double midSpeed = DamagePerformance.pullUpLift(1.0f, 0.25d, 1.0f);
         assertTrue(midSpeed > 0.0d && midSpeed < zeroSpeed, "assist must taper smoothly with speed");
         assertEquals(0.0d, DamagePerformance.pullUpLift(1.0f, DamagePerformance.PULL_UP_ASSIST_FADE_SPEED, 1.0f), 1e-9d);

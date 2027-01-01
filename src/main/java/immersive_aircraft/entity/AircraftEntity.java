@@ -140,6 +140,15 @@ public abstract class AircraftEntity extends EngineVehicle {
             setXRot(rotationPitch + getProperties().get(VehicleStat.PITCH_SPEED) * pressingInterpolatedZ.getSmooth() * control);
         }
         setXRot(rotationPitch * (1.0f - getProperties().getAdditive(VehicleStat.STABILIZER)));
+        // Realistic nose-up limit shrinks with structural damage; nose-down stays capped.
+        clampPitch();
+    }
+
+    /** Enforces the health-dependent nose-up and constant nose-down pitch limits. */
+    protected void clampPitch() {
+        setXRot(MathHelper.clamp(rotationPitch,
+                -DamagePerformance.maxPitchUpDegrees(getHealth()),
+                DamagePerformance.MAX_PITCH_DOWN_DEGREES));
     }
 
     @Override
@@ -174,6 +183,7 @@ public abstract class AircraftEntity extends EngineVehicle {
             motionZ += effect.z * offsetStrength;
             velocityChanged = true;
         }
+        clampPitch();
     }
 
     @Override
