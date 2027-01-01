@@ -36,16 +36,16 @@ public class Round31ParityTest {
     }
 
     @Test
-    public void damagePerformanceIsTenPercentCalmerAndDecaysToTwentyPercent() {
+    public void damagePerformanceIsTenPercentCalmerAndRetainsEightyFivePercentSpeed() {
         assertEquals(0.90f, DamagePerformance.BASE_SPEED_FACTOR, 1e-5f);
-        assertEquals(0.20f, DamagePerformance.MIN_HEALTH_SPEED, 1e-5f);
-        assertEquals(0.20f, DamagePerformance.MIN_HEALTH_CONTROL, 1e-5f);
+        assertEquals(0.85f, DamagePerformance.MIN_HEALTH_SPEED, 1e-5f);
+        assertEquals(0.45f, DamagePerformance.MIN_HEALTH_CONTROL, 1e-5f);
         assertEquals(0.80f, DamagePerformance.DAMAGE_TOLERANCE, 1e-5f);
 
         assertEquals(0.90f, DamagePerformance.speedFactor(1.0f), 1e-5f);
-        assertEquals(0.18f, DamagePerformance.speedFactor(0.0f), 1e-5f);
-        assertEquals(0.18f, 0.20f * DamagePerformance.speedFactor(1.0f), 1e-5f);
-        assertEquals(0.20f, DamagePerformance.boostFactor(0.0f), 1e-5f);
+        assertEquals(0.765f, DamagePerformance.speedFactor(0.0f), 1e-5f);
+        assertEquals(0.85f * DamagePerformance.speedFactor(1.0f), DamagePerformance.speedFactor(0.0f), 1e-5f);
+        assertEquals(0.85f, DamagePerformance.boostFactor(0.0f), 1e-5f);
         assertEquals(1.0f, DamagePerformance.boostFactor(1.0f), 1e-5f);
         // Mild damage (down to 80% health) keeps full structural performance.
         assertEquals(0.90f, DamagePerformance.speedFactor(0.85f), 1e-5f);
@@ -61,7 +61,13 @@ public class Round31ParityTest {
                 DamagePerformance.climbFactor(0.5f), 1e-5f);
         assertEquals(0.0f, DamagePerformance.liftFactor(0.0f), 1e-5f);
         assertEquals(0.0f, DamagePerformance.climbFactor(0.0f), 1e-5f);
-        assertEquals(0.20f, DamagePerformance.controlFactor(0.0f), 1e-5f);
+        assertEquals(0.45f, DamagePerformance.controlFactor(0.0f), 1e-5f);
+        assertEquals(1.0f, DamagePerformance.startupDelayFactor(1.0f), 1e-5f);
+        assertEquals(4.0f, DamagePerformance.startupDelayFactor(0.0f), 1e-5f);
+        assertEquals(1.0f, DamagePerformance.startupDelayFactor(Float.NaN), 1e-5f);
+        assertEquals(1.0f, DamagePerformance.propellerFactor(1.0f), 1e-5f);
+        assertEquals(0.55f, DamagePerformance.propellerFactor(0.0f), 1e-5f);
+        assertEquals(1.0f, DamagePerformance.propellerFactor(Float.NaN), 1e-5f);
 
         float previousSpeed = DamagePerformance.speedFactor(1.0f);
         float previousLift = DamagePerformance.liftFactor(1.0f);
@@ -148,7 +154,7 @@ public class Round31ParityTest {
         assertTrue(mildUpwardThrust > mildGravity,
                 "mild damage must remain climbable (up=" + mildUpwardThrust + ", gravity=" + mildGravity + ")");
 
-        // At half health it should struggle, and at zero health lift/climb are gone with 20% speed.
+        // At half health it should struggle, and at zero health lift/climb are gone with 85% speed.
         float heavy = 0.5f;
         double heavyLift = cruise * 0.15 * 10.0 * DamagePerformance.liftFactor(heavy);
         double heavyGravity = DamagePerformance.GRAVITY * (1.0 - Math.min(1.0, heavyLift));
@@ -158,7 +164,7 @@ public class Round31ParityTest {
         assertTrue(heavyUpwardThrust < heavyGravity, "half-health plane must struggle to climb");
         assertEquals(0.0f, DamagePerformance.liftFactor(0.0f), 1e-6f);
         assertEquals(0.0f, DamagePerformance.climbFactor(0.0f), 1e-6f);
-        assertEquals(0.20f * DamagePerformance.speedFactor(1.0f), DamagePerformance.speedFactor(0.0f), 1e-6f);
+        assertEquals(0.85f * DamagePerformance.speedFactor(1.0f), DamagePerformance.speedFactor(0.0f), 1e-6f);
     }
 
     private static double MathHelperClamp(double value, double min, double max) {
