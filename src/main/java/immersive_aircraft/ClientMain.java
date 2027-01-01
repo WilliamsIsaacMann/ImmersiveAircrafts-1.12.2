@@ -12,6 +12,7 @@ import immersive_aircraft.client.render.entity.renderer.IAPlayerRenderer;
 import immersive_aircraft.client.render.entity.renderer.bullet.BulletEntityRenderer;
 import immersive_aircraft.client.render.entity.renderer.bullet.TinyTNTRenderer;
 import immersive_aircraft.config.Config;
+import immersive_aircraft.cbc.CbcExplosionClient;
 import immersive_aircraft.cobalt.network.NetworkHandler;
 import immersive_aircraft.entity.BiplaneEntity;
 import immersive_aircraft.entity.InventoryVehicleEntity;
@@ -108,6 +109,8 @@ public class ClientMain extends ServerMain {
                 renderManager -> new BulletEntityRenderer<BulletEntity>(renderManager));
         RenderingRegistry.registerEntityRenderingHandler(TinyTNT.class,
                 renderManager -> new TinyTNTRenderer(renderManager));
+        // Verbatim Create Big Cannons / Create TNT crash explosion visuals (client only).
+        CbcExplosionClient.register();
         MinecraftForge.EVENT_BUS.register(EVENTS);
         postLoad();
     }

@@ -129,8 +129,8 @@ public class BackportAssetsTest {
         List<String> names = Arrays.asList(
                 "engine_start", "engine_start_bamboo_hopper", "engine_start_warship",
                 "warship", "propeller", "propeller_bamboo_hopper", "propeller_small",
-                "propeller_tiny", "woosh", "repair", "cannon");
-        assertEquals(11, soundsJson.entrySet().size(), "sounds.json key count");
+                "propeller_tiny", "woosh", "repair", "cannon", "explosion_boom");
+        assertEquals(12, soundsJson.entrySet().size(), "sounds.json key count");
         for (String name : names) {
             JsonObject entry = soundsJson.getAsJsonObject(name);
             assertNotNull(entry, "sounds.json missing key " + name);
