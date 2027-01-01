@@ -99,32 +99,5 @@
       "immersive_aircraft:repair_5"
     ],
     "category": "player"
-  },
-  "shell_explosion": {
-    "sounds": [
-      {
-        "name": "immersive_aircraft:shell_explosion",
-        "attenuation_distance": 64
-      }
-    ],
-    "category": "neutral"
-  },
-  "shell_explosion_1": {
-    "sounds": [
-      {
-        "name": "immersive_aircraft:shell_explosion_1",
-        "attenuation_distance": 64
-      }
-    ],
-    "category": "neutral"
-  },
-  "shell_explosion_2": {
-    "sounds": [
-      {
-        "name": "immersive_aircraft:shell_explosion_2",
-        "attenuation_distance": 64
-      }
-    ],
-    "category": "neutral"
   }
 }

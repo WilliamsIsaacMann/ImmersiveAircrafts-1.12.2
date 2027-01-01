@@ -13,7 +13,6 @@ import immersive_aircraft.entity.misc.VehicleData;
 import immersive_aircraft.network.c2s.CollisionMessage;
 import immersive_aircraft.network.c2s.CommandMessage;
 import immersive_aircraft.network.c2s.PilotInputMessage;
-import immersive_aircraft.network.s2c.ExplosionEffectMessage;
 import immersive_aircraft.resources.bbmodel.BBAnimationVariables;
 import immersive_aircraft.util.InterpolatedFloat;
 import immersive_aircraft.util.math.Axis;
@@ -42,7 +41,6 @@ import net.minecraft.util.EnumHand;
 import net.minecraft.util.EnumParticleTypes;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.SoundCategory;
-import net.minecraft.util.SoundEvent;
 import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
@@ -472,22 +470,8 @@ public abstract class VehicleEntity extends Entity {
             setDead();
 
             if (force && canExplodeOnCrash && Config.getInstance().enableCrashExplosion) {
-                // Keep vanilla explosion damage/block rules; layer the CBC shell blast on top.
                 world.newExplosion(this, ox, oy, oz, Config.getInstance().crashExplosionRadius,
                         Config.getInstance().enableCrashFire, Config.getInstance().enableCrashBlockDestruction);
-                if (!world.isRemote) {
-                    SoundEvent shellSound = Sounds.SHELL_EXPLOSION;
-                    int variant = rand.nextInt(3);
-                    if (variant == 1) {
-                        shellSound = Sounds.SHELL_EXPLOSION_1;
-                    } else if (variant == 2) {
-                        shellSound = Sounds.SHELL_EXPLOSION_2;
-                    }
-                    world.playSound(null, ox, oy, oz, shellSound, SoundCategory.NEUTRAL,
-                            1.4f, 0.9f + rand.nextFloat() * 0.2f);
-                    NetworkHandler.sendToAll(new ExplosionEffectMessage(ox, oy, oz,
-                            Config.getInstance().crashExplosionRadius, rand.nextInt()));
-                }
             }
 
             if (world.getGameRules().getBoolean("doEntityDrops") && Config.getInstance().enableDropsForNonPlayer) {
