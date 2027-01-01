@@ -1,8 +1,10 @@
 package immersive_aircraft.network;
 
 import immersive_aircraft.client.gui.GuiVehicle;
+import immersive_aircraft.client.particle.CBCExplosionClient;
 import immersive_aircraft.cobalt.network.Message;
 import immersive_aircraft.entity.InventoryVehicleEntity;
+import immersive_aircraft.network.s2c.ExplosionEffectMessage;
 import immersive_aircraft.network.s2c.FireResponse;
 import immersive_aircraft.network.s2c.InventoryUpdateMessage;
 import immersive_aircraft.network.s2c.OpenGuiRequest;
@@ -43,6 +45,13 @@ public class ClientMessageHandler implements MessageHandler {
             INSTANCE.handleInventoryUpdate((InventoryUpdateMessage) message);
         } else if (message instanceof FireResponse) {
             INSTANCE.handleFire((FireResponse) message);
+        } else if (message instanceof ExplosionEffectMessage) {
+            ExplosionEffectMessage explosion = (ExplosionEffectMessage) message;
+            WorldClient world = Minecraft.getMinecraft().world;
+            if (world != null && world.isRemote) {
+                CBCExplosionClient.spawn(world, explosion.x, explosion.y, explosion.z,
+                        explosion.radius, explosion.seed);
+            }
         } else {
             message.receiveClient();
         }
