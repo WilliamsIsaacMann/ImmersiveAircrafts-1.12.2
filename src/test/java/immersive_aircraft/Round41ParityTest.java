@@ -45,7 +45,7 @@ public class Round41ParityTest {
         assertTrue(sumPitch / samples > 3.5d, "wreck must have a strong mean downward bias");
 
         float prevBias = -1.0f;
-        float prevSink = -1.0f;
+        double prevSink = -1.0d;
         for (int i = 0; i <= 20; i++) {
             float health = i / 20.0f;
             float bias = DamageWobble.downwardPitchBiasDegrees(health);
