@@ -9,10 +9,11 @@ import net.minecraft.util.math.MathHelper;
  * <p>All formulas are pure so they can be tested without a running world.
  * Health is the upstream normalized {@code 0.0..1.0} vehicle health. Structural
  * tolerances are graded with {@link #DAMAGE_TOLERANCE}: light damage (down to
- * 80% health) leaves enough lift and climb authority to pull the biplane up,
- * while heavier damage degrades speed only slightly (to 85% of healthy speed at
- * zero health) but collapses lift, climb and control, slows the propeller and
- * makes the engine spool up more slowly and stall on failed starts.</p>
+ * 80% health) leaves full lift and climb authority, while heavier damage degrades
+ * speed only slightly (to 85% of healthy speed at zero health) but weakens lift,
+ * climb, control and maximum nose-up pitch while keeping positive floors so a
+ * wreck still generates slow lift, slows the propeller and makes the engine spool
+ * up more slowly and stall on failed starts.</p>
  */
 public final class DamagePerformance {
     /** Unboosted cruise and thrust are 10% slower than upstream 1.7.0. */
@@ -25,6 +26,16 @@ public final class DamagePerformance {
     public static final float DAMAGE_TOLERANCE = 0.80f;
     /** Yaw/pitch/roll authority at zero health: still wobbly, but controllable. */
     public static final float MIN_HEALTH_CONTROL = 0.45f;
+    /** Lift efficiency floor at zero health: a wreck still generates slow lift. */
+    public static final float MIN_HEALTH_LIFT = 0.35f;
+    /** Climb-authority floor at zero health: a wreck still lifts slowly, never zero. */
+    public static final float MIN_HEALTH_CLIMB = 0.30f;
+    /** Realistic maximum nose-up pitch (degrees) at full structural integrity. */
+    public static final float MAX_PITCH_UP_HEALTHY = 22.0f;
+    /** Maximum nose-up pitch (degrees) on a wreck; nose-down remains unrestricted up to the cap. */
+    public static final float MIN_PITCH_UP_WRECK = 6.0f;
+    /** Realistic maximum nose-down pitch (degrees) at any health. */
+    public static final float MAX_PITCH_DOWN_DEGREES = 35.0f;
     /** Upstream airplane gravity coefficient; pull-up lift is always capped below this. */
     public static final double GRAVITY = 0.04d;
     /** At zero forward speed, a full pull-up supplies up to 35% of gravity as upward lift. */
@@ -81,15 +92,23 @@ public final class DamagePerformance {
         return healthSpeed(currentHealth);
     }
 
-    /** Lift and glide efficiency degrade as integrity^1.5 (0 at zero health). */
+    /**
+     * Lift and glide efficiency degrade linearly with structural integrity, but keep a
+     * positive {@link #MIN_HEALTH_LIFT} floor so a damaged plane still lifts slowly.
+     * Full health equals {@link #TAKEOFF_LIFT_COMPENSATION} (unchanged from round 36).
+     */
     public static float liftFactor(float currentHealth) {
         float t = integrity(currentHealth);
-        return TAKEOFF_LIFT_COMPENSATION * t * (float) Math.sqrt(t);
+        return TAKEOFF_LIFT_COMPENSATION * (MIN_HEALTH_LIFT + (1.0f - MIN_HEALTH_LIFT) * t);
     }
 
-    /** Upward thrust from pulling up degrades linearly with integrity, so a wreck cannot climb. */
+    /**
+     * Upward thrust from a nose-up attitude degrades linearly with integrity but keeps
+     * a positive {@link #MIN_HEALTH_CLIMB} floor so a damaged plane still climbs slowly.
+     */
     public static float climbFactor(float currentHealth) {
-        return TAKEOFF_LIFT_COMPENSATION * integrity(currentHealth);
+        float t = integrity(currentHealth);
+        return TAKEOFF_LIFT_COMPENSATION * (MIN_HEALTH_CLIMB + (1.0f - MIN_HEALTH_CLIMB) * t);
     }
 
     /** Steering and roll authority scale, down to 45% at zero health. */
@@ -98,9 +117,19 @@ public final class DamagePerformance {
     }
 
     /**
+     * Realistic maximum nose-up pitch in degrees: 22 deg healthy down to 6 deg on a
+     * wreck, so a damaged airframe takes longer to gain altitude. Nose-down remains
+     * allowed up to {@link #MAX_PITCH_DOWN_DEGREES}.
+     */
+    public static float maxPitchUpDegrees(float currentHealth) {
+        return MIN_PITCH_UP_WRECK + (MAX_PITCH_UP_HEALTHY - MIN_PITCH_UP_WRECK) * integrity(currentHealth);
+    }
+
+    /**
      * Gentle upward lift from pulling up, available at any forward speed but always weaker
      * than gravity so a slow plane still sinks while nose-up. Fades out as real aerodynamic
-     * lift takes over near takeoff speed; collapses with damage so a wreck cannot levitate.
+     * lift takes over near takeoff speed; weakens with damage but keeps a small non-zero
+     * floor on a wreck (still strictly below gravity).
      *
      * @param forwardSpeed forward component of velocity in blocks/tick
      * @param pullInput    positive pitch-up control input (0..1)

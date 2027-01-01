@@ -110,7 +110,7 @@ public abstract class AirplaneEntity extends AircraftEntity {
                     * pressingInterpolatedZ.getSmooth() * (1.0f - getEnginePower()) * performance;
         }
 
-        // accelerate (upward pull-up thrust requires intact lift; a wreck cannot climb)
+        // accelerate (nose-up thrust weakens with damage but keeps a slow-climb floor)
         Vector3f acceleration = direction.copy().mul(thrust);
         if (acceleration.y > 0.0f) {
             acceleration.y *= DamagePerformance.climbFactor(getHealth());
@@ -120,7 +120,8 @@ public abstract class AirplaneEntity extends AircraftEntity {
         motionZ += acceleration.z;
         // Pulling up always has some aerodynamic effect, even at low speed, but it is
         // strictly weaker than gravity until real forward-speed lift takes over.
-        float pullInput = MathHelper.clamp(pressingInterpolatedZ.getSmooth(), 0.0f, 1.0f);
+        // S (pull) is negative on upstream AircraftInput.axis(push, pull), so negate it.
+        float pullInput = MathHelper.clamp(-pressingInterpolatedZ.getSmooth(), 0.0f, 1.0f);
         if (pullInput > 0.0f) {
             double forwardSpeed = Math.max(0.0,
                     new Vec3d(motionX, motionY, motionZ).dotProduct(toVec3d(direction)));
