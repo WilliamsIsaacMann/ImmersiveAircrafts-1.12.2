@@ -696,7 +696,18 @@ public abstract class VehicleEntity extends Entity {
             double pz = center.z + (shape.maxZ - shape.minZ) * (rand.nextDouble() - 0.5) * 1.5;
 
             Vec3d speed = getSpeedVector();
-            world.spawnParticle(EnumParticleTypes.SMOKE_NORMAL, px, py, pz, speed.x, speed.y, speed.z);
+            // More damage produces more vanilla smoke puffs from the broken airframe.
+            int puffs = 1 + MathHelper.floor((1.0f - getHealth()) * 4.0f);
+            for (int i = 0; i < puffs; i++) {
+                double jx = (rand.nextDouble() - 0.5) * 0.35;
+                double jy = rand.nextDouble() * 0.10;
+                double jz = (rand.nextDouble() - 0.5) * 0.35;
+                world.spawnParticle(EnumParticleTypes.SMOKE_NORMAL,
+                        px + jx, py + jy, pz + jz,
+                        speed.x + (rand.nextDouble() - 0.5) * 0.05,
+                        speed.y + rand.nextDouble() * 0.04,
+                        speed.z + (rand.nextDouble() - 0.5) * 0.05);
+            }
             if (getHealth() < 0.5) {
                 world.spawnParticle(EnumParticleTypes.FLAME, px, py, pz, speed.x, speed.y, speed.z);
             }
