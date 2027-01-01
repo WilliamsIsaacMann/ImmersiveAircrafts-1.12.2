@@ -12,18 +12,20 @@ import java.util.Random;
  *
  * <p>Health maps to five discrete stages (pristine, scratched, sooted, broken, wrecked).
  * All damage is expressed as ONE fixed ordered list of events built once from a single
- * {@code new Random(3301)}: thin diagonal scratches on canonical non-wing anchors,
- * reinforcements that darken/widen those same scratch lines, small charcoal soot streaks
- * around those anchors, and finally small chips at those anchors. Stage {@code k} simply
- * applies events {@code 0 .. MARKS_PER_STAGE[k]-1} to a fresh copy of the pristine PNG,
- * followed by the stage's gentle engine multiplier. Consequently damage only ever builds
- * on existing marks, repairing strips exactly the same events in reverse (no new marks
- * appear), and every pixel's luminance is monotonically non-increasing with stage.</p>
+ * {@code new Random(3301)}: subtle diagonal scratches on 40 canonical anchors spread across
+ * the entire plane (body, engine, tail and dedicated wing scrap anchors), reinforcements
+ * that darken/widen those same scratch lines, small charcoal soot streaks around those
+ * anchors, and finally jagged alpha-0 chips/scraps concentrated on the wings. Stage
+ * {@code k} simply applies events {@code 0 .. MARKS_PER_STAGE[k]-1} to a fresh copy of the
+ * pristine PNG, followed by the stage's global and engine-wide darkening multipliers.
+ * Consequently damage only ever builds on existing marks, repairing strips exactly the
+ * same events in reverse (no new marks appear), and every pixel's luminance is
+ * monotonically non-increasing with stage.</p>
  *
- * <p>The wing UV rectangle ({@code x >= WING_X0}) is strictly excluded from every event,
- * so wings never acquire random dark spots; they keep their pristine pixels at all stages.
- * Companion {@link #faceDamage(int, String, int)} uses a stage-independent hash so per-face
- * soot and hidden panels never reshuffle on repair.</p>
+ * <p>Every part of the plane can darken, including wings; the engine region is darkened
+ * further so it is clearly the darkest part of a wreck. Companion
+ * {@link #faceDamage(int, String, int)} uses a stage-independent hash so per-face soot
+ * and hidden panels never reshuffle on repair.</p>
  *
  * <p>Pure Java 8 with only {@code java.awt.image.BufferedImage}; no Minecraft or
  * client-only imports so the transform is unit-testable on the test classpath.</p>
@@ -33,21 +35,27 @@ public final class DamageAppearance {
     public static final float[] STAGE_THRESHOLDS = {0.85f, 0.65f, 0.40f, 0.18f};
     public static final int STAGE_COUNT = STAGE_THRESHOLDS.length + 1;
     public static final int TEXTURE_SIZE = 128;
-    /** First wing pixel x in 128x128 biplane.png; x &gt;= WING_X0 is never damaged. */
+    /** First wing pixel x in 128x128 biplane.png; x &gt;= WING_X0 is the wing UV region. */
     public static final int WING_X0 = 88;
     /** Engine / propeller / nose region in 128x128 biplane.png pixel coordinates. */
     public static final int ENGINE_X0 = 60;
     public static final int ENGINE_Y0 = 0;
     public static final int ENGINE_X1 = 88;
     public static final int ENGINE_Y1 = 48;
-    /** Gentle, moderate engine RGB multiplier per stage; never blackens the engine. */
-    public static final float[] ENGINE_MULTIPLIER = {1.0f, 0.94f, 0.86f, 0.77f, 0.68f};
-    /** Number of canonical scratch anchors shared by every damage event. */
-    public static final int SCRATCH_COUNT = 16;
+    /** Global RGB multiplier applied once to every opaque pixel at each stage. */
+    public static final float[] GLOBAL_MULTIPLIER = {1.0f, 0.94f, 0.86f, 0.76f, 0.64f};
+    /** Additional engine RGB multiplier applied once on top of the global darkening. */
+    public static final float[] ENGINE_MULTIPLIER = {1.0f, 0.86f, 0.70f, 0.54f, 0.40f};
+    /** Curated body/fuselage/tail anchors plus dedicated wing scrap anchors. */
+    public static final int BODY_ANCHOR_COUNT = 16;
+    public static final int WING_SCRAP_COUNT = 24;
+    public static final int SCRATCH_COUNT = BODY_ANCHOR_COUNT + WING_SCRAP_COUNT;
     /** Canonical event prefix length for each stage (monotonic, cumulative). */
-    public static final int[] MARKS_PER_STAGE = {0, 16, 32, 52, 72};
+    public static final int[] MARKS_PER_STAGE = {0, 40, 58, 76, 100};
+    /** Maximum share of opaque wing texels that may be punched out as chips/scraps. */
+    public static final float MAX_WING_HOLES_FRACTION = 0.10f;
     /** Maximum share of opaque non-wing texels that may be punched out as chips. */
-    public static final float MAX_HOLES_FRACTION = 0.05f;
+    public static final float MAX_BODY_HOLES_FRACTION = 0.05f;
     /** Charcoal colour targeted by soot streaks (darken-only, never brightens). */
     public static final int SOOT_R = 60;
     public static final int SOOT_G = 52;
@@ -55,7 +63,7 @@ public final class DamageAppearance {
     /** Hard cap on per-face vertex soot. */
     public static final float MAX_FACE_SOOT = 0.25f;
     /** Lower bound on any damaged RGB channel so pixels never turn pure black. */
-    private static final int MIN_DAMAGED_CHANNEL = 32;
+    private static final int MIN_DAMAGED_CHANNEL = 24;
     private static final String[] STAGE_NAMES = {"PRISTINE", "SCRATCHED", "SOOTED", "BROKEN", "WRECKED"};
 
     /** Event kinds in canonical order. */
@@ -113,21 +121,51 @@ public final class DamageAppearance {
         }
     }
 
-    /** Curated painted, non-wing centres (nose/engine, fuselage, tail/canopy). */
+    /**
+     * Curated painted centres in canonical anchor order. The first 16 mix fuselage/engine/
+     * tail with a few wing anchors so stage 1 scratches span the whole plane; the remaining
+     * 24 introduce dedicated wing scrap anchors (plus a few body anchors) for later stages.
+     */
     private static final int[][] ANCHOR_SEEDS = {
+            // Stage 1: body/engine/tail + a few wing anchors.
             {68, 4}, {80, 10}, {74, 16}, {68, 22}, {80, 28}, {74, 34}, {68, 40},
             {14, 4}, {26, 10}, {20, 22}, {14, 46}, {26, 52},
-            {38, 64}, {50, 70}, {68, 76}, {62, 82}
+            {96, 16}, {112, 36}, {94, 72}, {38, 64},
+            // Later stages: mostly wing scrap anchors.
+            {50, 70}, {68, 76}, {62, 82}, {20, 70},
+            {92, 8}, {104, 12}, {116, 8}, {96, 28}, {108, 32}, {120, 28},
+            {92, 48}, {104, 52}, {116, 48}, {96, 68}, {108, 72}, {120, 68},
+            {92, 88}, {104, 92}, {116, 88}, {96, 108}, {108, 112}, {120, 108},
+            {100, 60}, {114, 76}
     };
 
     private static final ScratchAnchor[] ANCHORS;
     private static final DamageEvent[] EVENTS;
     private static final List<ScratchAnchor> ANCHOR_LIST;
     private static final List<DamageEvent> EVENT_LIST;
+    private static final int[] WING_ANCHOR_INDICES;
+    private static final int[] BODY_ANCHOR_INDICES;
 
     static {
         Random random = new Random(3301L);
         ANCHORS = buildAnchors(random);
+        int wingCount = 0;
+        for (ScratchAnchor anchor : ANCHORS) {
+            if (anchor.x >= WING_X0) {
+                wingCount++;
+            }
+        }
+        WING_ANCHOR_INDICES = new int[wingCount];
+        BODY_ANCHOR_INDICES = new int[ANCHORS.length - wingCount];
+        int wi = 0;
+        int bi = 0;
+        for (int i = 0; i < ANCHORS.length; i++) {
+            if (ANCHORS[i].x >= WING_X0) {
+                WING_ANCHOR_INDICES[wi++] = i;
+            } else {
+                BODY_ANCHOR_INDICES[bi++] = i;
+            }
+        }
         EVENTS = buildEvents(random);
         ANCHOR_LIST = Collections.unmodifiableList(Arrays.asList(ANCHORS));
         EVENT_LIST = Collections.unmodifiableList(Arrays.asList(EVENTS));
@@ -141,12 +179,12 @@ public final class DamageAppearance {
         for (int i = 0; i < anchors.length; i++) {
             int seedX = ANCHOR_SEEDS[i][0];
             int seedY = ANCHOR_SEEDS[i][1];
-            int x = clamp(seedX + random.nextInt(5) - 2, 8, WING_X0 - 8);
-            int y = clamp(seedY + random.nextInt(5) - 2, 2, 105);
+            int x = clamp(seedX + random.nextInt(7) - 3, 4, TEXTURE_SIZE - 5);
+            int y = clamp(seedY + random.nextInt(7) - 3, 2, 116);
             int dx = random.nextBoolean() ? 1 : -1;
             int dy = random.nextBoolean() ? 1 : -1;
-            int length = 8 + random.nextInt(9);
-            float strength = 0.14f + random.nextFloat() * 0.16f;
+            int length = 7 + random.nextInt(10);
+            float strength = 0.12f + random.nextFloat() * 0.16f;
             anchors[i] = new ScratchAnchor(x, y, dx, dy, length, strength);
         }
         return anchors;
@@ -154,29 +192,43 @@ public final class DamageAppearance {
 
     private static DamageEvent[] buildEvents(Random random) {
         int total = MARKS_PER_STAGE[MARKS_PER_STAGE.length - 1];
+        int scratchEnd = MARKS_PER_STAGE[1];
+        int reinforceEnd = MARKS_PER_STAGE[2];
+        int sootEnd = MARKS_PER_STAGE[3];
         DamageEvent[] events = new DamageEvent[total];
         for (int i = 0; i < total; i++) {
-            int anchor = i % SCRATCH_COUNT;
+            int anchor;
             int kind;
             int radius = 0;
             float strength;
-            if (i < MARKS_PER_STAGE[1]) {
+            int seed = 0;
+            if (i < scratchEnd) {
+                // Every canonical anchor is introduced once by a subtle scratch event.
                 kind = EVENT_SCRATCH;
+                anchor = i;
                 strength = ANCHORS[anchor].strength;
-            } else if (i < MARKS_PER_STAGE[2]) {
+            } else if (i < reinforceEnd) {
                 kind = EVENT_REINFORCE;
+                anchor = i % SCRATCH_COUNT;
                 radius = 1;
                 strength = 0.10f + random.nextFloat() * 0.10f;
-            } else if (i < MARKS_PER_STAGE[3]) {
+            } else if (i < sootEnd) {
                 kind = EVENT_SOOT;
+                anchor = i % SCRATCH_COUNT;
                 radius = 2 + random.nextInt(4);
                 strength = 0.20f + random.nextFloat() * 0.20f;
             } else {
+                // Heavy chips/scraps concentrated on the wings (4 out of 5 on wing anchors).
                 kind = EVENT_CHIP;
+                int k = i - sootEnd;
+                anchor = k % 5 == 4
+                        ? BODY_ANCHOR_INDICES[(k / 5) % BODY_ANCHOR_INDICES.length]
+                        : WING_ANCHOR_INDICES[(k * 7) % WING_ANCHOR_INDICES.length];
                 radius = 1 + random.nextInt(2);
                 strength = 0.55f + random.nextFloat() * 0.30f;
+                seed = random.nextInt();
             }
-            events[i] = new DamageEvent(kind, anchor, radius, strength, random.nextInt());
+            events[i] = new DamageEvent(kind, anchor, radius, strength, seed);
         }
         return events;
     }
@@ -241,7 +293,7 @@ public final class DamageAppearance {
         if (s >= 1) {
             soot = (s - 1) * 0.035f + jitter * (0.04f + 0.015f * s);
             if (engine) {
-                soot += 0.015f + s * 0.015f;
+                soot += 0.02f + s * 0.02f;
             }
             if (banner) {
                 soot *= 0.25f;
@@ -254,7 +306,8 @@ public final class DamageAppearance {
     /**
      * Produces a NEW ARGB image by applying a canonical prefix of damage events to
      * {@code pristine}; never mutates {@code pristine}. Fully transparent pixels are
-     * never made opaque, and no pixel is ever brightened.
+     * never made opaque, and no pixel is ever brightened. Every part of the plane,
+     * wings included, can darken and accumulate chips; engine darkening is strongest.
      */
     public static BufferedImage applyDamage(BufferedImage pristine, int stage) {
         if (pristine == null) {
@@ -275,25 +328,43 @@ public final class DamageAppearance {
         int wingX0 = Math.min(w, Math.round(WING_X0 * sx));
         int engineX0 = (int) (ENGINE_X0 * sx);
         int engineY0 = (int) (ENGINE_Y0 * sy);
-        int engineX1 = Math.min(wingX0, (int) Math.ceil(ENGINE_X1 * sx));
+        int engineX1 = Math.min(w, (int) Math.ceil(ENGINE_X1 * sx));
         int engineY1 = Math.min(h, (int) Math.ceil(ENGINE_Y1 * sy));
 
-        int nonWingOpaque = 0;
+        int wingOpaque = 0;
+        int bodyOpaque = 0;
         for (int y = 0; y < h; y++) {
-            for (int x = 0; x < wingX0; x++) {
+            for (int x = 0; x < w; x++) {
                 if ((pixels[y * w + x] >>> 24) != 0) {
-                    nonWingOpaque++;
+                    if (x >= wingX0) {
+                        wingOpaque++;
+                    } else {
+                        bodyOpaque++;
+                    }
                 }
             }
         }
-        int[] remainingHoles = {Math.round(nonWingOpaque * MAX_HOLES_FRACTION)};
+        // Budgets are independent: wing chips may never eat into the body budget.
+        int[] remainingHoles = {
+                Math.round(wingOpaque * MAX_WING_HOLES_FRACTION),
+                Math.round(bodyOpaque * MAX_BODY_HOLES_FRACTION)
+        };
 
         int eventCount = MARKS_PER_STAGE[s];
         for (int i = 0; i < eventCount; i++) {
             applyEvent(pixels, w, h, sx, sy, wingX0, remainingHoles, EVENTS[i], ANCHORS[EVENTS[i].anchorIndex]);
         }
 
-        // Gentle engine darkening applied once from the cumulative event result.
+        // Global darkening applied ONCE to every opaque pixel (wings/fuselage/tail included).
+        float globalMult = GLOBAL_MULTIPLIER[s];
+        for (int idx = 0; idx < pixels.length; idx++) {
+            int p = pixels[idx];
+            if ((p >>> 24) != 0) {
+                pixels[idx] = darkenMultiply(p, globalMult, MIN_DAMAGED_CHANNEL);
+            }
+        }
+
+        // Extra engine darkening applied ONCE on top of the global multiplier.
         float engineMult = ENGINE_MULTIPLIER[s];
         for (int y = engineY0; y < engineY1; y++) {
             for (int x = engineX0; x < engineX1; x++) {
@@ -311,22 +382,23 @@ public final class DamageAppearance {
 
     private static void applyEvent(int[] pixels, int w, int h, float sx, float sy, int wingX0,
                                    int[] remainingHoles, DamageEvent event, ScratchAnchor anchor) {
+        float scale = Math.min(sx, sy);
         int ax = Math.round(anchor.x * sx);
         int ay = Math.round(anchor.y * sy);
-        int length = Math.max(1, Math.round(anchor.length * Math.min(sx, sy)));
-        int radius = Math.max(0, Math.round(event.radius * Math.min(sx, sy)));
+        int length = Math.max(1, Math.round(anchor.length * scale));
+        int radius = Math.max(0, Math.round(event.radius * scale));
         switch (event.kind) {
             case EVENT_SCRATCH:
-                drawScratch(pixels, w, h, wingX0, ax, ay, anchor.dx, anchor.dy, length,
+                drawScratch(pixels, w, h, ax, ay, anchor.dx, anchor.dy, length,
                         0, 1.0f - event.strength);
                 break;
             case EVENT_REINFORCE:
                 // Same scratch line, slightly widened and darker at the same spot.
-                drawScratch(pixels, w, h, wingX0, ax, ay, anchor.dx, anchor.dy, length,
+                drawScratch(pixels, w, h, ax, ay, anchor.dx, anchor.dy, length,
                         radius, 1.0f - event.strength);
                 break;
             case EVENT_SOOT:
-                drawSoot(pixels, w, h, wingX0, ax, ay, anchor.dx * radius, anchor.dy * radius,
+                drawSoot(pixels, w, h, ax, ay, anchor.dx * radius, anchor.dy * radius,
                         radius, event.strength);
                 break;
             case EVENT_CHIP:
@@ -337,7 +409,7 @@ public final class DamageAppearance {
         }
     }
 
-    private static void drawScratch(int[] pixels, int w, int h, int wingX0,
+    private static void drawScratch(int[] pixels, int w, int h,
                                     int x, int y, int dx, int dy, int length,
                                     int halfWidth, float factor) {
         for (int step = 0; step < length; step++) {
@@ -350,7 +422,7 @@ public final class DamageAppearance {
                     }
                     int px = cx + ox;
                     int py = cy + oy;
-                    if (px < 0 || px >= wingX0 || py < 0 || py >= h) {
+                    if (px < 0 || px >= w || py < 0 || py >= h) {
                         continue;
                     }
                     int idx = py * w + px;
@@ -362,7 +434,7 @@ public final class DamageAppearance {
         }
     }
 
-    private static void drawSoot(int[] pixels, int w, int h, int wingX0,
+    private static void drawSoot(int[] pixels, int w, int h,
                                  int ax, int ay, int stretchX, int stretchY,
                                  int radius, float strength) {
         int r = Math.max(1, radius);
@@ -374,7 +446,7 @@ public final class DamageAppearance {
             }
             for (int dx = -r; dx <= r; dx++) {
                 int px = ax + dx;
-                if (px < 0 || px >= wingX0) {
+                if (px < 0 || px >= w) {
                     continue;
                 }
                 int d2 = dx * dx + dy * dy;
@@ -401,27 +473,28 @@ public final class DamageAppearance {
     private static void drawChip(int[] pixels, int w, int h, int wingX0,
                                  int ax, int ay, int radius, float density, int seed,
                                  int[] remainingHoles) {
-        if (radius < 1 || remainingHoles[0] <= 0) {
+        if (radius < 1 || (remainingHoles[0] <= 0 && remainingHoles[1] <= 0)) {
             return;
         }
         Random random = new Random(seed);
         int r = Math.max(1, radius);
         int r2 = r * r;
-        for (int dy = -r; dy <= r && remainingHoles[0] > 0; dy++) {
+        for (int dy = -r; dy <= r && (remainingHoles[0] > 0 || remainingHoles[1] > 0); dy++) {
             int py = ay + dy;
             if (py < 0 || py >= h) {
                 continue;
             }
-            for (int dx = -r; dx <= r && remainingHoles[0] > 0; dx++) {
+            for (int dx = -r; dx <= r && (remainingHoles[0] > 0 || remainingHoles[1] > 0); dx++) {
                 int px = ax + dx;
-                if (px < 0 || px >= wingX0 || dx * dx + dy * dy > r2) {
+                if (px < 0 || px >= w || dx * dx + dy * dy > r2) {
                     continue;
                 }
                 if (random.nextFloat() < density) {
                     int idx = py * w + px;
-                    if ((pixels[idx] >>> 24) != 0) {
+                    int budget = px >= wingX0 ? 0 : 1;
+                    if ((pixels[idx] >>> 24) != 0 && remainingHoles[budget] > 0) {
                         pixels[idx] = 0;
-                        remainingHoles[0]--;
+                        remainingHoles[budget]--;
                     }
                 }
             }

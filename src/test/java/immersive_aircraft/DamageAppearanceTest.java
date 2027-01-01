@@ -20,7 +20,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Guards cumulative, reversible, wing-preserving damage appearance and its client wiring. */
+/** Guards cumulative, reversible whole-plane damage appearance and damage-scaled vanilla smoke. */
 public class DamageAppearanceTest {
     private static final String PNG = "/assets/immersive_aircraft/textures/entity/biplane.png";
     private static final String BBMODEL = "/assets/immersive_aircraft/objects/biplane.bbmodel";
@@ -61,11 +61,23 @@ public class DamageAppearanceTest {
         return count;
     }
 
-    private static double averageEngineLuminance(int[] pixels, int size) {
+    private static int countOpaqueInRegion(int[] pixels, int size, int x0, int x1, int y0, int y1) {
+        int count = 0;
+        for (int y = y0; y < y1; y++) {
+            for (int x = x0; x < x1; x++) {
+                if ((pixels[y * size + x] >>> 24) != 0) {
+                    count++;
+                }
+            }
+        }
+        return count;
+    }
+
+    private static double averageLuminanceInRegion(int[] pixels, int size, int x0, int x1, int y0, int y1) {
         double sum = 0.0;
         int count = 0;
-        for (int y = DamageAppearance.ENGINE_Y0; y < DamageAppearance.ENGINE_Y1; y++) {
-            for (int x = DamageAppearance.ENGINE_X0; x < DamageAppearance.ENGINE_X1; x++) {
+        for (int y = y0; y < y1; y++) {
+            for (int x = x0; x < x1; x++) {
                 int p = pixels[y * size + x];
                 if ((p >>> 24) != 0) {
                     sum += luminance(p);
@@ -73,8 +85,14 @@ public class DamageAppearanceTest {
                 }
             }
         }
-        assertTrue(count > 0, "engine UV rectangle must contain painted pixels");
+        assertTrue(count > 0, "region (" + x0 + ".." + x1 + ", " + y0 + ".." + y1 + ") must contain painted pixels");
         return sum / count;
+    }
+
+    private static double averageEngineLuminance(int[] pixels, int size) {
+        return averageLuminanceInRegion(pixels, size,
+                DamageAppearance.ENGINE_X0, DamageAppearance.ENGINE_X1,
+                DamageAppearance.ENGINE_Y0, DamageAppearance.ENGINE_Y1);
     }
 
     private static Map<String, Integer> biplaneObjectFaces() throws Exception {
@@ -103,13 +121,23 @@ public class DamageAppearanceTest {
     public void stageThresholdsAreMonotonicAndHandleNaN() {
         assertEquals(4, DamageAppearance.STAGE_THRESHOLDS.length);
         assertEquals(DamageAppearance.STAGE_COUNT, DamageAppearance.MARKS_PER_STAGE.length);
+        assertEquals(DamageAppearance.STAGE_COUNT, DamageAppearance.GLOBAL_MULTIPLIER.length);
+        assertEquals(DamageAppearance.STAGE_COUNT, DamageAppearance.ENGINE_MULTIPLIER.length);
         for (int i = 1; i < DamageAppearance.STAGE_THRESHOLDS.length; i++) {
             assertTrue(DamageAppearance.STAGE_THRESHOLDS[i] < DamageAppearance.STAGE_THRESHOLDS[i - 1]);
         }
         for (int i = 1; i < DamageAppearance.MARKS_PER_STAGE.length; i++) {
             assertTrue(DamageAppearance.MARKS_PER_STAGE[i] >= DamageAppearance.MARKS_PER_STAGE[i - 1],
                     "damage event counts must be cumulative and monotonic");
+            assertTrue(DamageAppearance.GLOBAL_MULTIPLIER[i] <= DamageAppearance.GLOBAL_MULTIPLIER[i - 1],
+                    "global darkening must increase with stage");
+            assertTrue(DamageAppearance.ENGINE_MULTIPLIER[i] <= DamageAppearance.ENGINE_MULTIPLIER[i - 1],
+                    "engine darkening must increase with stage");
         }
+        assertEquals(1.0f, DamageAppearance.GLOBAL_MULTIPLIER[0]);
+        assertEquals(1.0f, DamageAppearance.ENGINE_MULTIPLIER[0]);
+        assertTrue(DamageAppearance.GLOBAL_MULTIPLIER[4] < 0.70f, "whole plane must visibly darken");
+        assertTrue(DamageAppearance.ENGINE_MULTIPLIER[4] < 0.45f, "engine must darken the most");
         assertEquals(0, DamageAppearance.stageFor(1.0f));
         assertEquals(0, DamageAppearance.stageFor(0.85f));
         assertEquals(1, DamageAppearance.stageFor(0.8499f));
@@ -141,36 +169,50 @@ public class DamageAppearanceTest {
     }
 
     @Test
-    public void wingsStayPristineAtEveryDamageStage() throws Exception {
+    public void wholePlaneDarkensAndWingsAccumulateScraps() throws Exception {
         BufferedImage pristine = pristine();
         int[] base = pixels(pristine);
         int size = pristine.getWidth();
-        int wingCount = 0;
-        for (int y = 0; y < size; y++) {
-            for (int x = DamageAppearance.WING_X0; x < size; x++) {
-                if ((base[y * size + x] >>> 24) != 0) {
-                    wingCount++;
-                }
-            }
-        }
-        assertTrue(wingCount > 1000, "wing UV region must contain substantial painted area");
+        int wingOpaque = countOpaqueInRegion(base, size, DamageAppearance.WING_X0, size, 0, size);
+        assertTrue(wingOpaque > 1000, "wing UV region must contain substantial painted area");
+        assertTrue(averageLuminanceInRegion(base, size, 0, DamageAppearance.WING_X0, 0, size) > 0.0);
 
+        double prevWingLum = averageLuminanceInRegion(base, size, DamageAppearance.WING_X0, size, 0, size);
+        int[] wingHoles = new int[DamageAppearance.STAGE_COUNT];
+        int[] bodyHoles = new int[DamageAppearance.STAGE_COUNT];
         for (int stage = 1; stage < DamageAppearance.STAGE_COUNT; stage++) {
             int[] damaged = pixels(DamageAppearance.applyDamage(pristine, stage));
-            for (int y = 0; y < size; y++) {
-                for (int x = DamageAppearance.WING_X0; x < size; x++) {
-                    int idx = y * size + x;
-                    assertEquals(base[idx], damaged[idx],
-                            "wing pixel (" + x + "," + y + ") must stay pristine at stage " + stage);
-                }
+            double wingLum = averageLuminanceInRegion(damaged, size, DamageAppearance.WING_X0, size, 0, size);
+            assertTrue(wingLum < prevWingLum,
+                    "wing average luminance must strictly decrease at stage " + stage
+                            + " (" + wingLum + " vs " + prevWingLum + ")");
+            prevWingLum = wingLum;
+            wingHoles[stage] = wingOpaque
+                    - countOpaqueInRegion(damaged, size, DamageAppearance.WING_X0, size, 0, size);
+            bodyHoles[stage] = countOpaqueInRegion(base, size, 0, DamageAppearance.WING_X0, 0, size)
+                    - countOpaqueInRegion(damaged, size, 0, DamageAppearance.WING_X0, 0, size);
+        }
+        assertEquals(0, wingHoles[1], "stage 1 must have no wing scraps/holes yet");
+        assertTrue(wingHoles[4] >= 40,
+                "stage 4 must punch many alpha-0 scraps in the wings, got " + wingHoles[4]);
+        assertTrue(wingHoles[4] > wingHoles[1] + 30,
+                "stage 4 must have significantly more wing scraps than stage 1");
+        assertTrue(wingHoles[4] > bodyHoles[4],
+                "wings must accumulate more scraps than the body at stage 4 ("
+                        + wingHoles[4] + " vs " + bodyHoles[4] + ")");
+
+        // Dedicated wing scrap anchors exist alongside body anchors, and every scratch event
+        // introduces one canonical anchor across the whole plane.
+        assertEquals(DamageAppearance.SCRATCH_COUNT, DamageAppearance.scratchAnchors().size());
+        assertEquals(DamageAppearance.BODY_ANCHOR_COUNT + DamageAppearance.WING_SCRAP_COUNT,
+                DamageAppearance.SCRATCH_COUNT);
+        int wingAnchors = 0;
+        for (DamageAppearance.ScratchAnchor anchor : DamageAppearance.scratchAnchors()) {
+            if (anchor.x >= DamageAppearance.WING_X0) {
+                wingAnchors++;
             }
         }
-        // Every canonical anchor and every event's painted footprint is constrained to x < WING_X0.
-        for (DamageAppearance.ScratchAnchor anchor : DamageAppearance.scratchAnchors()) {
-            assertTrue(anchor.x < DamageAppearance.WING_X0, "scratch anchors must stay off the wings");
-        }
-        assertEquals(0, DamageAppearance.ENGINE_X1 - DamageAppearance.WING_X0,
-                "engine darkening rectangle must not cross into the wings");
+        assertTrue(wingAnchors >= 20, "dedicated wing scrap anchors must exist: " + wingAnchors);
     }
 
     @Test
@@ -178,15 +220,9 @@ public class DamageAppearanceTest {
         BufferedImage pristine = pristine();
         int size = pristine.getWidth();
         int[] base = pixels(pristine);
-        int nonWingOpaque = 0;
-        for (int y = 0; y < size; y++) {
-            for (int x = 0; x < DamageAppearance.WING_X0; x++) {
-                if ((base[y * size + x] >>> 24) != 0) {
-                    nonWingOpaque++;
-                }
-            }
-        }
-        assertTrue(nonWingOpaque > 0);
+        int wingOpaque = countOpaqueInRegion(base, size, DamageAppearance.WING_X0, size, 0, size);
+        int bodyOpaque = countOpaqueInRegion(base, size, 0, DamageAppearance.WING_X0, 0, size);
+        assertTrue(wingOpaque > 0 && bodyOpaque > 0);
 
         int[][] stages = new int[DamageAppearance.STAGE_COUNT][];
         for (int s = 0; s < stages.length; s++) {
@@ -200,15 +236,20 @@ public class DamageAppearanceTest {
         assertArrayEquals(stages[0], pixels(DamageAppearance.applyDamage(pristine, 0)));
 
         double baseEngine = averageEngineLuminance(base, size);
-        int holesAtStage4 = 0;
+        double baseWing = averageLuminanceInRegion(base, size, DamageAppearance.WING_X0, size, 0, size);
         for (int s = 0; s < stages.length; s++) {
             int[] cur = stages[s];
-            int holes = 0;
+            int wingHoles = 0;
+            int bodyHoles = 0;
             for (int i = 0; i < base.length; i++) {
                 if ((base[i] >>> 24) == 0) {
                     assertEquals(0, cur[i] >>> 24, "transparent pixels must never become opaque");
                 } else if ((cur[i] >>> 24) == 0) {
-                    holes++;
+                    if ((i % size) >= DamageAppearance.WING_X0) {
+                        wingHoles++;
+                    } else {
+                        bodyHoles++;
+                    }
                 } else {
                     assertEquals(base[i] >>> 24, cur[i] >>> 24, "opaque pixels must keep full alpha");
                     assertTrue(luminance(cur[i]) <= luminance(base[i]) + 1e-9,
@@ -225,54 +266,67 @@ public class DamageAppearanceTest {
                     }
                 }
             }
-            assertTrue(holes <= nonWingOpaque * DamageAppearance.MAX_HOLES_FRACTION,
-                    "chips must stay within the 5% budget at stage " + s + ": " + holes);
-            if (s == 4) {
-                holesAtStage4 = holes;
-            }
+            assertTrue(wingHoles <= wingOpaque * DamageAppearance.MAX_WING_HOLES_FRACTION,
+                    "wing chips must stay within the 10% budget at stage " + s + ": " + wingHoles);
+            assertTrue(bodyHoles <= bodyOpaque * DamageAppearance.MAX_BODY_HOLES_FRACTION,
+                    "body chips must stay within the 5% budget at stage " + s + ": " + bodyHoles);
         }
-        assertTrue(holesAtStage4 > 0, "stage 4 should punch a few small chips");
         assertTrue(countOpaque(stages[1]) == countOpaque(base), "stage 1 must not punch holes");
 
         double engine1 = averageEngineLuminance(stages[1], size);
         double engine2 = averageEngineLuminance(stages[2], size);
         double engine4 = averageEngineLuminance(stages[4], size);
-        assertTrue(engine1 < baseEngine, "stage 1 must gently darken the engine");
+        double wing4 = averageLuminanceInRegion(stages[4], size, DamageAppearance.WING_X0, size, 0, size);
+        assertTrue(engine1 < baseEngine, "stage 1 must darken the engine");
         assertTrue(engine2 < engine1 && engine4 < engine2, "engine darkening must increase with stage");
-        assertTrue(engine4 >= baseEngine * 0.55,
-                "engine must not be fully blackened at stage 4 (ratio=" + (engine4 / baseEngine) + ")");
+        assertTrue(engine4 <= baseEngine * 0.55,
+                "engine must be clearly the darkest part at stage 4 (ratio=" + (engine4 / baseEngine) + ")");
+        assertTrue(engine4 < wing4,
+                "engine must be darker than the wings at stage 4 (" + engine4 + " vs " + wing4 + ")");
+        assertTrue(wing4 < baseWing * 0.75,
+                "wings must visibly darken by stage 4 (ratio=" + (wing4 / baseWing) + ")");
     }
 
     @Test
     public void laterDamageBuildsOnEarlierScratchAnchors() throws Exception {
         List<DamageAppearance.ScratchAnchor> anchors = DamageAppearance.scratchAnchors();
         assertEquals(DamageAppearance.SCRATCH_COUNT, anchors.size());
+        List<DamageAppearance.DamageEvent> events = DamageAppearance.damageEvents();
         int firstScratches = DamageAppearance.MARKS_PER_STAGE[1];
-        assertEquals(anchors.size(), firstScratches, "all anchors are scratched in stage 1");
-        assertEquals(firstScratches, DamageAppearance.MARKS_PER_STAGE[2] - firstScratches,
-                "stage 2 reinforcement count must match the scratch anchors");
+        assertEquals(anchors.size(), firstScratches, "all canonical anchors are scratched in stage 1");
 
-        for (int i = 0; i < firstScratches; i++) {
-            assertEquals(DamageAppearance.EVENT_SCRATCH, DamageAppearance.damageEventKind(i));
-            assertEquals(i % anchors.size(), DamageAppearance.damageEventAnchor(i));
-            assertTrue(anchors.get(i).strength <= 0.35f, "initial scratches must be subtle");
-        }
-        for (int i = firstScratches; i < DamageAppearance.damageEvents().size(); i++) {
+        int wingChipAnchors = 0;
+        int chipEvents = 0;
+        for (int i = 0; i < events.size(); i++) {
+            DamageAppearance.DamageEvent event = events.get(i);
             int anchor = DamageAppearance.damageEventAnchor(i);
-            assertEquals(i % anchors.size(), anchor, "every later event reuses an earlier scratch anchor");
-            int kind = DamageAppearance.damageEventKind(i);
-            assertTrue(kind == DamageAppearance.EVENT_REINFORCE
-                    || kind == DamageAppearance.EVENT_SOOT
-                    || kind == DamageAppearance.EVENT_CHIP);
-            DamageAppearance.DamageEvent event = DamageAppearance.damageEvents().get(i);
-            if (kind == DamageAppearance.EVENT_SOOT) {
+            assertTrue(anchor >= 0 && anchor < anchors.size(), "event " + i + " has a valid anchor");
+            if (i < firstScratches) {
+                assertEquals(DamageAppearance.EVENT_SCRATCH, event.kind);
+                assertEquals(i, anchor, "stage 1 introduces one canonical anchor per scratch");
+                assertTrue(anchors.get(anchor).strength <= 0.32f, "initial scratches must be subtle");
+            } else {
+                assertTrue(anchor < i, "every later event must reuse an earlier anchor");
+                assertTrue(event.kind == DamageAppearance.EVENT_REINFORCE
+                        || event.kind == DamageAppearance.EVENT_SOOT
+                        || event.kind == DamageAppearance.EVENT_CHIP);
+            }
+            if (event.kind == DamageAppearance.EVENT_SOOT) {
                 assertTrue(event.radius >= 2 && event.radius <= 5, "soot streaks stay small (2..5 px)");
                 assertTrue(event.strength >= 0.20f && event.strength <= 0.40f);
             }
+            if (event.kind == DamageAppearance.EVENT_CHIP) {
+                chipEvents++;
+                if (anchors.get(anchor).x >= DamageAppearance.WING_X0) {
+                    wingChipAnchors++;
+                }
+            }
         }
+        assertTrue(chipEvents > 0);
+        assertTrue(wingChipAnchors > chipEvents * 0.5f,
+                "most chip/scrap events must be concentrated on wing anchors");
         assertEquals(DamageAppearance.MARKS_PER_STAGE[DamageAppearance.STAGE_COUNT - 1],
-                DamageAppearance.damageEvents().size(),
-                "canonical event list length must equal the last stage prefix");
+                events.size(), "canonical event list length must equal the last stage prefix");
     }
 
     @Test
@@ -348,5 +402,35 @@ public class DamageAppearanceTest {
         assertTrue(manager.contains("new DynamicTexture(image)"));
         assertTrue(manager.contains("manager.loadTexture(rl, dynamic)"));
         assertTrue(manager.contains("damage appearance textures generated"));
+    }
+
+    @Test
+    public void damageScaledVanillaSmokeIsWiredAndVanillaOnly() throws Exception {
+        String engine = source("immersive_aircraft/entity/EngineVehicle.java");
+        assertFalse(engine.contains("isWithinParticleRange"),
+                "no square particle range gate may suppress engine smoke");
+        assertTrue(engine.contains("import net.minecraft.util.math.MathHelper;"));
+        assertTrue(engine.contains("MathHelper.floor((1.0f - getHealth()) * 5.0f)"),
+                "engine damage smoke must scale with 1 - health");
+        assertTrue(engine.contains("EnumParticleTypes.SMOKE_NORMAL"));
+        assertTrue(engine.contains("EnumParticleTypes.FLAME"),
+                "upstream flame chance during spin-up must be preserved");
+
+        String vehicle = source("immersive_aircraft/entity/VehicleEntity.java");
+        assertTrue(vehicle.contains("1 + MathHelper.floor((1.0f - getHealth()) * 4.0f)"),
+                "hull damage smoke must scale with 1 - health");
+        assertTrue(vehicle.contains("EnumParticleTypes.SMOKE_NORMAL"));
+        assertTrue(vehicle.contains("EnumParticleTypes.FLAME"),
+                "upstream flame below 0.5 health must be preserved");
+        assertTrue(vehicle.contains("EnumParticleTypes.WATER_BUBBLE"),
+                "upstream water bubble logic must be preserved");
+
+        // No CBC or custom particle manager/texture references in either path.
+        for (String src : new String[]{engine, vehicle}) {
+            assertFalse(src.contains("CBCExplosion"), "CBC explosion particles were reverted");
+            assertFalse(src.contains("EngineSmoke"), "custom engine smoke was reverted");
+            assertFalse(src.contains("explosion_smoke"), "custom smoke textures were reverted");
+            assertFalse(src.contains("ParticleManager"), "custom particle manager was reverted");
+        }
     }
 }

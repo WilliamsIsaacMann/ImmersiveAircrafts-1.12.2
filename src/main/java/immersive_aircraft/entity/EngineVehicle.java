@@ -383,7 +383,8 @@ public abstract class EngineVehicle extends InventoryVehicleEntity {
     }
 
     public void emitSmokeParticle(float x, float y, float z, float nx, float ny, float nz) {
-        if (!isWithinParticleRange() || !world.isRemote) {
+        // 1.12.2 already ticks only loaded entities; no extra square particle range gate.
+        if (!world.isRemote) {
             return;
         }
 
@@ -391,11 +392,11 @@ public abstract class EngineVehicle extends InventoryVehicleEntity {
         Matrix3f normalTransform = getVehicleNormalTransform();
 
         float power = getEnginePower();
+        Vec3d velocity = new Vec3d(motionX, motionY, motionZ);
         if (power > 0.05) {
             for (int i = 0; i < 1 + engineSpinUpStrength * 4; i++) {
                 Vector4f p = transformPosition(transform, x, y, z);
                 Vector3f vel = transformVector(normalTransform, nx, ny, nz);
-                Vec3d velocity = new Vec3d(motionX, motionY, motionZ);
                 if (rand.nextFloat() < engineSpinUpStrength * 0.1) {
                     vel.mul(0.5f);
                     world.spawnParticle(EnumParticleTypes.FLAME, p.x, p.y, p.z,
@@ -405,6 +406,21 @@ public abstract class EngineVehicle extends InventoryVehicleEntity {
                             vel.x + velocity.x, vel.y + velocity.y, vel.z + velocity.z);
                 }
             }
+        }
+
+        // Damage smoke scales with 1 - health and keeps smoking even with the engine off.
+        int damagePuffs = MathHelper.floor((1.0f - getHealth()) * 5.0f);
+        for (int i = 0; i < damagePuffs; i++) {
+            Vector4f p = transformPosition(transform, x, y, z);
+            Vector3f vel = transformVector(normalTransform, nx, ny, nz);
+            float jitter = 0.35f + rand.nextFloat() * 0.45f;
+            world.spawnParticle(EnumParticleTypes.SMOKE_NORMAL,
+                    p.x + (rand.nextFloat() - 0.5f) * 0.15f,
+                    p.y + (rand.nextFloat() - 0.5f) * 0.15f,
+                    p.z + (rand.nextFloat() - 0.5f) * 0.15f,
+                    vel.x * jitter + velocity.x + (rand.nextFloat() - 0.5f) * 0.08f,
+                    vel.y * jitter + velocity.y + rand.nextFloat() * 0.05f,
+                    vel.z * jitter + velocity.z + (rand.nextFloat() - 0.5f) * 0.08f);
         }
     }
 
