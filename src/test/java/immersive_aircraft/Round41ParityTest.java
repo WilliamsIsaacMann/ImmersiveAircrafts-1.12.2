@@ -47,7 +47,7 @@ public class Round41ParityTest {
         float prevBias = -1.0f;
         double prevSink = -1.0d;
         for (int i = 0; i <= 20; i++) {
-            float health = i / 20.0f;
+            float health = 1.0f - i / 20.0f;
             float bias = DamageWobble.downwardPitchBiasDegrees(health);
             double sink = DamageWobble.downwardSinkAcceleration(health);
             assertTrue(bias >= prevBias, "downward bias must grow monotonically as health drops");
