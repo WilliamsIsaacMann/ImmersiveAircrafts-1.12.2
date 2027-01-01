@@ -290,8 +290,8 @@ public class BBModelRenderer {
 
     private static boolean isBiplaneTexture(ResourceLocation texture) {
         return texture != null
-                && "immersive_aircraft".equals(texture.getResourceDomain())
-                && "textures/entity/biplane.png".equals(texture.getResourcePath());
+                && "immersive_aircraft".equals(texture.getNamespace())
+                && "textures/entity/biplane.png".equals(texture.getPath());
     }
 
     private static int clampByte(int value) {
