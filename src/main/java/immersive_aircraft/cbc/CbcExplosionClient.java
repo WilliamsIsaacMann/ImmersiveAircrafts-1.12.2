@@ -47,11 +47,11 @@ public final class CbcExplosionClient {
             if (player == null) {
                 return;
             }
-            player.motionX += message.knockbackX;
-            player.motionY += message.knockbackY;
-            player.motionZ += message.knockbackZ;
-            ShellExplosionEffects.spawnShellExplosion(message.x, message.y, message.z,
-                    message.power, message.isPlume);
+            player.motionX += message.getKnockbackX();
+            player.motionY += message.getKnockbackY();
+            player.motionZ += message.getKnockbackZ();
+            ShellExplosionEffects.spawnShellExplosion(message.getX(), message.getY(), message.getZ(),
+                    message.getPower(), message.isPlume());
         });
     }
 }

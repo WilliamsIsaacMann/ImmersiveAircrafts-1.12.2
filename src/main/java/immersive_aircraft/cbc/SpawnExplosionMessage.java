@@ -37,6 +37,15 @@ public class SpawnExplosionMessage implements IMessage {
         this.knockbackZ = knockbackZ;
     }
 
+    public double getX() { return this.x; }
+    public double getY() { return this.y; }
+    public double getZ() { return this.z; }
+    public float getPower() { return this.power; }
+    public boolean isPlume() { return this.isPlume; }
+    public float getKnockbackX() { return this.knockbackX; }
+    public float getKnockbackY() { return this.knockbackY; }
+    public float getKnockbackZ() { return this.knockbackZ; }
+
     @Override
     public void fromBytes(ByteBuf buf) {
         this.x = buf.readDouble();

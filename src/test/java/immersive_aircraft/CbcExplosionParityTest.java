@@ -147,12 +147,15 @@ public class CbcExplosionParityTest {
                 "camera shake handler must be registered");
         assertTrue(flat.contains("MinecraftForge.EVENT_BUS.register(new SmokeRenderHandler())"),
                 "deferred smoke handler must be registered");
-        assertTrue(flat.contains("player.motionX += message.knockbackX"),
+        assertTrue(flat.contains("player.motionX += message.getKnockbackX()"),
                 "client-authoritative knockback X must be applied");
-        assertTrue(flat.contains("player.motionY += message.knockbackY"),
+        assertTrue(flat.contains("player.motionY += message.getKnockbackY()"),
                 "client-authoritative knockback Y must be applied");
-        assertTrue(flat.contains("player.motionZ += message.knockbackZ"),
+        assertTrue(flat.contains("player.motionZ += message.getKnockbackZ()"),
                 "client-authoritative knockback Z must be applied");
+        String packet = source("immersive_aircraft/cbc/SpawnExplosionMessage.java");
+        assertTrue(packet.contains("public float getKnockbackX()"), "packet must expose knockback via getters");
+        assertTrue(packet.contains("public double getX()"), "packet must expose blast position via getters");
         assertTrue(flat.contains("ShellExplosionEffects.spawnShellExplosion(message.x, message.y, message.z, message.power, message.isPlume)"),
                 "explosion visuals must be spawned with the packet parameters");
 
