@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import immersive_aircraft.backport.BackportMod;
+import immersive_aircraft.cbc.CbcExplosion;
 import immersive_aircraft.config.Config;
 import immersive_aircraft.data.VehicleDataLoader;
 import immersive_aircraft.entity.InventoryVehicleEntity;
