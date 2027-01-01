@@ -12,7 +12,8 @@ import net.minecraftforge.fml.relauncher.Side;
  */
 public class ModNetwork {
 
-    public static final SimpleNetworkWrapper NETWORK = NetworkRegistry.INSTANCE.newSimpleChannel(Main.MOD_ID);
+    public static final SimpleNetworkWrapper NETWORK =
+            NetworkRegistry.INSTANCE.newSimpleChannel(Main.MOD_ID + ".cbc_explosion");
 
     private static int nextId = 0;
 
