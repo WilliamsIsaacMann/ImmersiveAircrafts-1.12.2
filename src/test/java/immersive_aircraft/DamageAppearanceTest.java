@@ -180,7 +180,8 @@ public class DamageAppearanceTest {
                 }
             }
         }
-        assertTrue(objectFaces.size() >= 4);
+        // Three elements share the name "mesh", so the merged name map has 3 keys (frame, mesh, banner_0).
+        assertTrue(objectFaces.size() >= 3);
         int totalFaces = 0;
         for (int count : objectFaces.values()) {
             totalFaces += count;
