@@ -153,7 +153,7 @@ public class CbcExplosionParityTest {
                 "client-authoritative knockback Y must be applied");
         assertTrue(flat.contains("player.motionZ += message.getKnockbackZ()"),
                 "client-authoritative knockback Z must be applied");
-        String packet = source("immersive_aircraft/cbc/SpawnExplosionMessage.java");
+        String packet = source("src/main/java/immersive_aircraft/cbc/SpawnExplosionMessage.java");
         assertTrue(packet.contains("public float getKnockbackX()"), "packet must expose knockback via getters");
         assertTrue(packet.contains("public double getX()"), "packet must expose blast position via getters");
         assertTrue(flat.contains("ShellExplosionEffects.spawnShellExplosion(message.x, message.y, message.z, message.power, message.isPlume)"),
