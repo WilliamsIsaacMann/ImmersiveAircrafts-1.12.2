@@ -33,9 +33,10 @@ public class EngineFailureLogicTest {
 
     @Test
     public void failureChanceRisesMonotonicallyAsDamageIncreases() {
+        assertEquals(0.0f, EngineFailureLogic.failureChance(DamagePerformance.DAMAGE_TOLERANCE), 1e-5f);
         float previous = EngineFailureLogic.failureChance(0.0f);
-        for (int i = 1; i <= 16; i++) {
-            float health = i / 20.0f; // 0.05 .. 0.80
+        for (int i = 1; i <= 15; i++) {
+            float health = i / 20.0f; // 0.05 .. 0.75 (strictly broken)
             float chance = EngineFailureLogic.failureChance(health);
             assertTrue(chance <= previous, "damage probability must rise as health falls (health=" + health + ")");
             assertTrue(chance >= 0.70f - 1e-5f && chance <= 0.95f + 1e-5f,
