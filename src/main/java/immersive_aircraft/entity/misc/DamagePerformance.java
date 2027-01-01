@@ -7,7 +7,11 @@ import net.minecraft.util.math.MathHelper;
  * calmer unboosted baseline speed requested for the 1.12.2 biplane port.
  *
  * <p>All formulas are pure so they can be tested without a running world.
- * Health is the upstream normalized {@code 0.0..1.0} vehicle health.</p>
+ * Health is the upstream normalized {@code 0.0..1.0} vehicle health. Structural
+ * tolerances are graded with {@link #DAMAGE_TOLERANCE}: light damage (down to
+ * 80% health) leaves enough lift and climb authority to pull the biplane up,
+ * while heavier damage progressively degrades speed, lift, climb and control
+ * until a wreck at zero health has only 20% of its healthy speed and no lift.</p>
  */
 public final class DamagePerformance {
     /** Unboosted cruise and thrust are 10% slower than upstream 1.7.0. */
@@ -16,7 +20,9 @@ public final class DamagePerformance {
     public static final float MIN_HEALTH_SPEED = 0.20f;
     /** Compensates lift for the 10% calmer cruise so a healthy plane still reaches takeoff lift. */
     public static final float TAKEOFF_LIFT_COMPENSATION = 1.0f / 0.85f;
-    /** Yaw/pitch/roll authority decays gradually with structural damage. */
+    /** Health at or above this value keeps full structural performance (mild-damage tolerance). */
+    public static final float DAMAGE_TOLERANCE = 0.80f;
+    /** Yaw/pitch/roll authority at zero health. */
     public static final float MIN_HEALTH_CONTROL = 0.20f;
     /** Upstream airplane gravity coefficient; pull-up lift is always capped below this. */
     public static final double GRAVITY = 0.04d;
@@ -38,9 +44,14 @@ public final class DamagePerformance {
         return MathHelper.clamp(value, 0.0f, 1.0f);
     }
 
-    /** Health-only speed scale, 1.0 at full health down to 0.20 at zero health. */
+    /** Structural integrity {@code 0..1} after the mild-damage tolerance window. */
+    private static float integrity(float currentHealth) {
+        return MathHelper.clamp(health(currentHealth) / DAMAGE_TOLERANCE, 0.0f, 1.0f);
+    }
+
+    /** Health-only speed scale, 1.0 at full (or mildly damaged) health down to 0.20 at zero health. */
     public static float healthSpeed(float currentHealth) {
-        return MIN_HEALTH_SPEED + (1.0f - MIN_HEALTH_SPEED) * health(currentHealth);
+        return MIN_HEALTH_SPEED + (1.0f - MIN_HEALTH_SPEED) * integrity(currentHealth);
     }
 
     /** Engine thrust and top speed scale, including the 10% calmer baseline. */
@@ -53,20 +64,20 @@ public final class DamagePerformance {
         return healthSpeed(currentHealth);
     }
 
-    /** Lift and glide efficiency collapse quadratically with damage (0 at zero health). */
+    /** Lift and glide efficiency degrade as integrity^1.5 (0 at zero health). */
     public static float liftFactor(float currentHealth) {
-        float h = health(currentHealth);
-        return TAKEOFF_LIFT_COMPENSATION * h * h;
+        float t = integrity(currentHealth);
+        return TAKEOFF_LIFT_COMPENSATION * t * (float) Math.sqrt(t);
     }
 
-    /** Upward thrust from pulling up collapses with lift, so a wreck cannot climb. */
+    /** Upward thrust from pulling up degrades linearly with integrity, so a wreck cannot climb. */
     public static float climbFactor(float currentHealth) {
-        return liftFactor(currentHealth);
+        return TAKEOFF_LIFT_COMPENSATION * integrity(currentHealth);
     }
 
     /** Steering and roll authority scale, down to 20% at zero health. */
     public static float controlFactor(float currentHealth) {
-        return MIN_HEALTH_CONTROL + (1.0f - MIN_HEALTH_CONTROL) * health(currentHealth);
+        return MIN_HEALTH_CONTROL + (1.0f - MIN_HEALTH_CONTROL) * integrity(currentHealth);
     }
 
     /**

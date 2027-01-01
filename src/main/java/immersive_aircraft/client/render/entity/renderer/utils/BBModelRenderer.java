@@ -182,7 +182,9 @@ public class BBModelRenderer {
             BBFaceContainer cube = (BBFaceContainer) object;
             TextureProvider provider = modelPartRenderer == null
                     ? DEFAULT_TEXTURE_PROVIDER : modelPartRenderer.getTextureProvider();
-            renderFaces(cube, lightFor(entity), red, green, blue, alpha, provider);
+            int damageStage = DamageAppearance.stageFor(entity.getHealth());
+            String objectName = object instanceof BBObject ? ((BBObject) object).name : object.getName();
+            renderFaces(cube, lightFor(entity), red, green, blue, alpha, provider, damageStage, objectName);
         } else if (object instanceof BBBone) {
             BBBone bone = (BBBone) object;
             boolean shouldRender = bone.visibility;
@@ -203,6 +205,18 @@ public class BBModelRenderer {
     public static void renderFaces(BBFaceContainer cube, int light,
                                    float red, float green, float blue, float alpha,
                                    TextureProvider provider) {
+        renderFaces(cube, light, red, green, blue, alpha, provider, 0, null);
+    }
+
+    /**
+     * Renders a face container with real-time damage appearance: missing panel faces are
+     * skipped, the biplane texture is swapped for the matching damage-stage variant, and
+     * each face's vertex RGB is tinted by its deterministic soot factor. Coordinates,
+     * UVs, lightmap axes and GL state restoration are identical to the undamaged path.
+     */
+    public static void renderFaces(BBFaceContainer cube, int light,
+                                   float red, float green, float blue, float alpha,
+                                   TextureProvider provider, int damageStage, String objectName) {
         GlStateManager.setActiveTexture(OpenGlHelper.defaultTexUnit);
         GlStateManager.enableTexture2D();
         GlStateManager.enableLighting();
@@ -232,9 +246,22 @@ public class BBModelRenderer {
         try {
             Tessellator tessellator = Tessellator.getInstance();
             BufferBuilder buffer = tessellator.getBuffer();
+            int faceIndex = 0;
             for (BBFace face : cube.getFaces()) {
+                DamageAppearance.FaceDamage faceDamage =
+                        DamageAppearance.faceDamage(damageStage, objectName, faceIndex++);
+                if (faceDamage.hidden) {
+                    continue;
+                }
                 ResourceLocation texture = provider != null ? provider.getTexture(cube, face) : BANNER_BASE;
+                if (isBiplaneTexture(texture)) {
+                    texture = DamageTextureManager.textureForStage(damageStage);
+                }
                 Minecraft.getMinecraft().getTextureManager().bindTexture(texture != null ? texture : BANNER_BASE);
+                int sootScale = clampByte((int) ((1.0f - faceDamage.soot) * 255.0f));
+                int faceR = (colorR * sootScale) / 255;
+                int faceG = (colorG * sootScale) / 255;
+                int faceB = (colorB * sootScale) / 255;
                 buffer.begin(GL11.GL_QUADS, MODEL_FORMAT);
                 for (int i = 0; i < 4; i++) {
                     BBFace.BBVertex v = face.vertices[i];
@@ -243,7 +270,7 @@ public class BBModelRenderer {
                     buffer.pos(v.x, v.y, v.z)
                             .tex(v.u, v.v)
                             .lightmap(lightV, lightU)
-                            .color(colorR, colorG, colorB, colorA)
+                            .color(faceR, faceG, faceB, colorA)
                             .normal(v.nx, v.ny, v.nz)
                             .endVertex();
                 }
@@ -258,6 +285,17 @@ public class BBModelRenderer {
                 }
             }
         }
+    }
+
+
+    private static boolean isBiplaneTexture(ResourceLocation texture) {
+        return texture != null
+                && "immersive_aircraft".equals(texture.getResourceDomain())
+                && "textures/entity/biplane.png".equals(texture.getResourcePath());
+    }
+
+    private static int clampByte(int value) {
+        return Math.max(0, Math.min(255, value));
     }
 
     /** Renders a banner face with the base dye colour and any 1.12.2 pattern overlays. */
