@@ -156,7 +156,7 @@ public class CbcExplosionParityTest {
         String packet = source("src/main/java/immersive_aircraft/cbc/SpawnExplosionMessage.java");
         assertTrue(packet.contains("public float getKnockbackX()"), "packet must expose knockback via getters");
         assertTrue(packet.contains("public double getX()"), "packet must expose blast position via getters");
-        assertTrue(flat.contains("ShellExplosionEffects.spawnShellExplosion(message.x, message.y, message.z, message.power, message.isPlume)"),
+        assertTrue(flat.contains("ShellExplosionEffects.spawnShellExplosion(message.getX(), message.getY(), message.getZ(), message.getPower(), message.isPlume())"),
                 "explosion visuals must be spawned with the packet parameters");
 
         String clientMain = source("src/main/java/immersive_aircraft/ClientMain.java");
