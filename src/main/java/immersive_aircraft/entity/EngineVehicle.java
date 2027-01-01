@@ -445,7 +445,7 @@ public abstract class EngineVehicle extends InventoryVehicleEntity {
         }
 
         // Damage smoke scales with 1 - health and keeps smoking even with the engine off.
-        int damagePuffs = MathHelper.floor((1.0f - getHealth()) * 5.0f);
+        int damagePuffs = MathHelper.floor((1.0f - getHealth()) * 9.0f);
         for (int i = 0; i < damagePuffs; i++) {
             Vector4f p = transformPosition(transform, x, y, z);
             Vector3f vel = transformVector(normalTransform, nx, ny, nz);

@@ -43,27 +43,35 @@ public final class DamageAppearance {
     public static final int ENGINE_X1 = 88;
     public static final int ENGINE_Y1 = 48;
     /** Global RGB multiplier applied once to every opaque pixel at each stage. */
-    public static final float[] GLOBAL_MULTIPLIER = {1.0f, 0.94f, 0.86f, 0.76f, 0.64f};
+    public static final float[] GLOBAL_MULTIPLIER = {1.0f, 0.90f, 0.78f, 0.66f, 0.54f};
     /** Additional engine RGB multiplier applied once on top of the global darkening. */
-    public static final float[] ENGINE_MULTIPLIER = {1.0f, 0.86f, 0.70f, 0.54f, 0.40f};
+    public static final float[] ENGINE_MULTIPLIER = {1.0f, 0.70f, 0.50f, 0.32f, 0.18f};
     /** Curated body/fuselage/tail anchors plus dedicated wing scrap anchors. */
     public static final int BODY_ANCHOR_COUNT = 16;
     public static final int WING_SCRAP_COUNT = 24;
     public static final int SCRATCH_COUNT = BODY_ANCHOR_COUNT + WING_SCRAP_COUNT;
     /** Canonical event prefix length for each stage (monotonic, cumulative). */
-    public static final int[] MARKS_PER_STAGE = {0, 40, 58, 76, 100};
+    public static final int[] MARKS_PER_STAGE = {0, 40, 62, 92, 160};
     /** Maximum share of opaque wing texels that may be punched out as chips/scraps. */
-    public static final float MAX_WING_HOLES_FRACTION = 0.10f;
+    public static final float MAX_WING_HOLES_FRACTION = 0.28f;
     /** Maximum share of opaque non-wing texels that may be punched out as chips. */
     public static final float MAX_BODY_HOLES_FRACTION = 0.05f;
+    /** Centre of each deterministic engine smoke/soot stain in 128x128 texture space. */
+    public static final int[][] ENGINE_SOOT_CENTRES = {
+            {66, 6}, {78, 8}, {84, 14}, {68, 20}, {80, 26}, {74, 34}, {68, 40}, {82, 42}
+    };
+    /** Engine soot stain radius in canonical 128x128 pixels at each stage. */
+    public static final int[] ENGINE_SOOT_RADIUS = {0, 2, 3, 5, 7};
+    /** Engine soot stain strength at each stage (monotonically increasing). */
+    public static final float[] ENGINE_SOOT_STRENGTH = {0.0f, 0.30f, 0.48f, 0.68f, 0.88f};
     /** Charcoal colour targeted by soot streaks (darken-only, never brightens). */
-    public static final int SOOT_R = 60;
-    public static final int SOOT_G = 52;
-    public static final int SOOT_B = 46;
+    public static final int SOOT_R = 42;
+    public static final int SOOT_G = 37;
+    public static final int SOOT_B = 34;
     /** Hard cap on per-face vertex soot. */
-    public static final float MAX_FACE_SOOT = 0.25f;
+    public static final float MAX_FACE_SOOT = 0.35f;
     /** Lower bound on any damaged RGB channel so pixels never turn pure black. */
-    private static final int MIN_DAMAGED_CHANNEL = 24;
+    private static final int MIN_DAMAGED_CHANNEL = 18;
     private static final String[] STAGE_NAMES = {"PRISTINE", "SCRATCHED", "SOOTED", "BROKEN", "WRECKED"};
 
     /** Event kinds in canonical order. */
@@ -291,9 +299,9 @@ public final class DamageAppearance {
 
         float soot = 0.0f;
         if (s >= 1) {
-            soot = (s - 1) * 0.035f + jitter * (0.04f + 0.015f * s);
+            soot = (s - 1) * 0.045f + jitter * (0.05f + 0.02f * s);
             if (engine) {
-                soot += 0.02f + s * 0.02f;
+                soot += 0.04f + s * 0.04f;
             }
             if (banner) {
                 soot *= 0.25f;
@@ -373,6 +381,19 @@ public final class DamageAppearance {
                 if ((p >>> 24) != 0) {
                     pixels[idx] = darkenMultiply(p, engineMult, MIN_DAMAGED_CHANNEL);
                 }
+            }
+        }
+
+        // Progressive engine soot/smoke staining: fixed deterministic centres that build
+        // on the engine as damage rises, reversible because every stage starts from pristine.
+        if (s > 0) {
+            float scale = Math.min(sx, sy);
+            int sootRadius = Math.max(1, Math.round(ENGINE_SOOT_RADIUS[s] * scale));
+            float sootStrength = ENGINE_SOOT_STRENGTH[s];
+            for (int[] centre : ENGINE_SOOT_CENTRES) {
+                drawSoot(pixels, w, h,
+                        Math.round(centre[0] * sx), Math.round(centre[1] * sy),
+                        0, sootRadius, sootRadius, sootStrength);
             }
         }
 

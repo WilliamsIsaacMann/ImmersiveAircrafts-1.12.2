@@ -267,7 +267,7 @@ public class DamageAppearanceTest {
                 }
             }
             assertTrue(wingHoles <= wingOpaque * DamageAppearance.MAX_WING_HOLES_FRACTION,
-                    "wing chips must stay within the 10% budget at stage " + s + ": " + wingHoles);
+                    "wing chips must stay within the stage budget at stage " + s + ": " + wingHoles);
             assertTrue(bodyHoles <= bodyOpaque * DamageAppearance.MAX_BODY_HOLES_FRACTION,
                     "body chips must stay within the 5% budget at stage " + s + ": " + bodyHoles);
         }
@@ -348,7 +348,6 @@ public class DamageAppearanceTest {
                 for (int face = 0; face < entry.getValue(); face++) {
                     DamageAppearance.FaceDamage d = DamageAppearance.faceDamage(stage, name, face);
                     assertTrue(d.soot >= 0.0f && d.soot <= DamageAppearance.MAX_FACE_SOOT);
-                    assertTrue(d.soot <= 0.25f);
                     if (stage < 3) {
                         assertFalse(d.hidden, "no faces hide before stage 3");
                     }
@@ -410,15 +409,15 @@ public class DamageAppearanceTest {
         assertFalse(engine.contains("isWithinParticleRange"),
                 "no square particle range gate may suppress engine smoke");
         assertTrue(engine.contains("import net.minecraft.util.math.MathHelper;"));
-        assertTrue(engine.contains("MathHelper.floor((1.0f - getHealth()) * 5.0f)"),
-                "engine damage smoke must scale with 1 - health");
+        assertTrue(engine.contains("MathHelper.floor((1.0f - getHealth()) * 9.0f)"),
+                "engine damage smoke must scale strongly with 1 - health");
         assertTrue(engine.contains("EnumParticleTypes.SMOKE_NORMAL"));
         assertTrue(engine.contains("EnumParticleTypes.FLAME"),
                 "upstream flame chance during spin-up must be preserved");
 
         String vehicle = source("immersive_aircraft/entity/VehicleEntity.java");
-        assertTrue(vehicle.contains("1 + MathHelper.floor((1.0f - getHealth()) * 4.0f)"),
-                "hull damage smoke must scale with 1 - health");
+        assertTrue(vehicle.contains("1 + MathHelper.floor((1.0f - getHealth()) * 6.0f)"),
+                "hull damage smoke must scale strongly with 1 - health");
         assertTrue(vehicle.contains("EnumParticleTypes.SMOKE_NORMAL"));
         assertTrue(vehicle.contains("EnumParticleTypes.FLAME"),
                 "upstream flame below 0.5 health must be preserved");

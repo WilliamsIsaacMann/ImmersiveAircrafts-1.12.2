@@ -98,13 +98,16 @@ public final class MouseFlight {
 
         float tickDelta = Main.frameTime;
         float yawOffset = aircraft.getViewYRot(tickDelta) - aircraft.rotationYaw;
-        float pitchOffset = Main.firstPersonGetter.isFirstPerson() ? aircraft.getViewXRot(tickDelta) : 0;
+        // Upstream MouseFlight.setEnabled folds aircraft pitch into player.rotationPitch,
+        // which 1.12.2 clamps to +/-90 and loses large tilts. First-person pitch/roll are
+        // instead applied unclamped in ClientMain.onCameraSetup from the vehicle's own
+        // interpolated attitude, so only the camera-pitch view offset belongs here.
         float viewOffset = getCameraPitchOffset();
         if (client.gameSettings.thirdPersonView == 2) {
             viewOffset = -viewOffset;
         }
         float sign = enabled ? 1.0f : -1.0f;
-        setView(player, player.rotationYaw + sign * yawOffset, player.rotationPitch + sign * (pitchOffset - viewOffset));
+        setView(player, player.rotationYaw + sign * yawOffset, player.rotationPitch - sign * viewOffset);
 
         targetYaw = player.rotationYaw;
         targetPitch = player.rotationPitch;

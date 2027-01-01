@@ -325,31 +325,31 @@ public class ClientMain extends ServerMain {
 
         @SubscribeEvent
         public void onCameraSetup(EntityViewRenderEvent.CameraSetup event) {
+            Minecraft client = Minecraft.getMinecraft();
+            // Attitude/perspective coupling is strictly FIRST PERSON. Third-person and
+            // front-view cameras show the aircraft from outside and must keep the vanilla
+            // orientation so the pilot sees the plane's actual tilt relative to the world.
+            if (client.gameSettings.thirdPersonView != 0 || !Main.firstPersonGetter.isFirstPerson()) {
+                return;
+            }
             float partialTicks = (float) event.getRenderPartialTicks();
             Entity viewed = event.getEntity();
             Entity root = viewed.getLowestRidingEntity();
-            if (!(root instanceof VehicleEntity)) {
+            if (!(root instanceof VehicleEntity) || !(viewed instanceof EntityPlayer)) {
                 return;
             }
             VehicleEntity vehicle = (VehicleEntity) root;
-            boolean thirdPerson = Minecraft.getMinecraft().gameSettings.thirdPersonView != 0;
-            if (thirdPerson && viewed instanceof EntityPlayer
-                    && MouseFlight.isEnabled(vehicle)) {
-                event.setPitch(event.getPitch() + MouseFlight.getCameraPitchOffset());
-            } else if (!thirdPerson && vehicle.adaptPlayerRotation) {
-                // Upstream RotationalManager.getCamera applies ZP(+vehicle roll), XP(vehicle
-                // pitch), XP(operator pitch), YP(operator yaw + 180). In 1.12.2 Forge's
-                // CameraSetup the camera rotates roll(Z), pitch(X), yaw(Y), so adding the
-                // vehicle's pitch to the player's own look pitch and POSITIVE vehicle roll
-                // makes the first-person camera follow the plane's attitude: the plane stays
-                // level in sight and the player's view moves with the tilt instead of fighting it.
-                if (viewed instanceof EntityPlayer && MouseFlight.isEnabled(vehicle)) {
-                    event.setPitch(event.getPitch() + MouseFlight.getCameraPitchOffset());
-                } else {
-                    event.setPitch(event.getPitch() + vehicle.getViewXRot(partialTicks));
-                }
-                event.setRoll(event.getRoll() + vehicle.getRoll(partialTicks));
+            if (!vehicle.adaptPlayerRotation) {
+                return;
             }
+            // Upstream RotationalManager.getCamera applies ZP(+vehicle roll), XP(vehicle
+            // pitch), XP(operator pitch), YP(operator yaw + 180). In 1.12.2 Forge's
+            // CameraSetup the camera rotates roll(Z), pitch(X), yaw(Y), so adding the
+            // FULL interpolated vehicle pitch and POSITIVE vehicle roll to the player's
+            // current look angle makes first-person view match even very large tilts with
+            // no clamp and no MouseFlight offset that could saturate at +/-90 degrees.
+            event.setPitch(event.getPitch() + vehicle.getViewXRot(partialTicks));
+            event.setRoll(event.getRoll() + vehicle.getRoll(partialTicks));
         }
 
         @SubscribeEvent

@@ -4,6 +4,9 @@ import com.mojang.authlib.GameProfile;
 import immersive_aircraft.backport.BackportMod;
 import immersive_aircraft.config.Config;
 import immersive_aircraft.data.VehicleDataLoader;
+import immersive_aircraft.client.render.entity.renderer.utils.DamageAppearance;
+import immersive_aircraft.entity.misc.DamagePerformance;
+import immersive_aircraft.entity.misc.DamageWobble;
 import immersive_aircraft.entity.misc.VehicleData;
 import immersive_aircraft.entity.BiplaneEntity;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -96,6 +99,32 @@ public final class SmokeTest {
                             + immersive_aircraft.core.ImmersiveAircraftTransformer.patchedClasses() + ")");
                     return;
                 }
+                // Round 42 in-game probe: verify the shipped jar's first-person-only full-tilt
+                // camera gate, cumulative engine soot/wing holes, and unattended nose-down sink.
+                double meanPitch = 0.0d;
+                for (int i = 0; i < 200; i++) {
+                    meanPitch += DamageWobble.pitchDegrees(0.0f, i * 0.05d);
+                }
+                meanPitch /= 200.0d;
+                boolean round42 = DamageAppearance.MAX_WING_HOLES_FRACTION >= 0.28f
+                        && DamageAppearance.ENGINE_MULTIPLIER[4] <= 0.18f
+                        && DamageAppearance.ENGINE_SOOT_CENTRES.length >= 8
+                        && DamageWobble.MAX_DOWNWARD_PITCH_BIAS_DEGREES >= 14.0f
+                        && DamageWobble.MAX_DOWNWARD_SINK_FRACTION >= 0.90f
+                        && DamagePerformance.airborneLiftFactor(0.0f) <= 0.55f
+                        && DamagePerformance.airborneLiftFactor(1.0f) == 1.0f
+                        && DamagePerformance.liftFactor(0.0f)
+                        >= DamagePerformance.TAKEOFF_LIFT_COMPENSATION / DamagePerformance.healthSpeed(0.0f) - 1e-5f
+                        && meanPitch > 10.0d;
+                if (!round42) {
+                    fail("round 42 damage/camera/lift parity missing in shipped jar (meanPitch=" + meanPitch + ")");
+                    return;
+                }
+                LOGGER.info("BIPLANE_SMOKE_ROUND42: PASS meanNoseDownPitch={} sinkFraction={} airborneLift={} wingHoleBudget={}",
+                        String.format(java.util.Locale.ROOT, "%.2f", meanPitch),
+                        DamageWobble.MAX_DOWNWARD_SINK_FRACTION,
+                        DamagePerformance.airborneLiftFactor(0.0f),
+                        DamageAppearance.MAX_WING_HOLES_FRACTION);
                 LOGGER.info("BIPLANE_SMOKE_TEST: PASS ticks={} pos=({},{},{}) data={} recipes={} blocks={} items={} corepatch={} repair={}",
                         ticks, entity.posX, entity.posY, entity.posZ, Entities.BIPLANE,
                         CraftingManager.REGISTRY.getKeys().size(),

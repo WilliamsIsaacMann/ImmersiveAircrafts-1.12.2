@@ -15,15 +15,15 @@ import net.minecraft.util.math.MathHelper;
  */
 public final class DamageWobble {
     /** Peak mean nose-down pitch bias (degrees) on a complete wreck. */
-    public static final float MAX_DOWNWARD_PITCH_BIAS_DEGREES = 4.5f;
+    public static final float MAX_DOWNWARD_PITCH_BIAS_DEGREES = 14.0f;
     /** Random pitch oscillation amplitude (degrees) at full damage. */
-    public static final float MAX_PITCH_AMPLITUDE_DEGREES = 4.5f;
+    public static final float MAX_PITCH_AMPLITUDE_DEGREES = 6.0f;
     /** Random yaw oscillation amplitude (degrees) at full damage. */
     public static final float MAX_YAW_AMPLITUDE_DEGREES = 2.5f;
     /** Random roll oscillation amplitude (degrees) at full damage. */
     public static final float MAX_ROLL_AMPLITUDE_DEGREES = 6.5f;
     /** Extra downward sink acceleration at full damage as a fraction of vanilla gravity. */
-    public static final float MAX_DOWNWARD_SINK_FRACTION = 0.25f;
+    public static final float MAX_DOWNWARD_SINK_FRACTION = 0.90f;
 
     private DamageWobble() {
     }
@@ -35,17 +35,21 @@ public final class DamageWobble {
         return 1.0f - MathHelper.clamp(currentHealth, 0.0f, 1.0f);
     }
 
-    /** Mean nose-down pitch bias in degrees; grows quadratically with damage. */
+    /**
+     * Mean nose-down pitch bias in degrees; starts immediately on light damage
+     * ({@code 0.25*d}) and grows steeply toward 14 degrees on a wreck ({@code 0.75*d*d}),
+     * so an unattended damaged plane naturally lowers its nose and dives.
+     */
     public static float downwardPitchBiasDegrees(float currentHealth) {
         float d = damage(currentHealth);
-        return MAX_DOWNWARD_PITCH_BIAS_DEGREES * d * d;
+        return MAX_DOWNWARD_PITCH_BIAS_DEGREES * (0.25f * d + 0.75f * d * d);
     }
 
     /** Total pitch wobble in degrees (positive = nose down), including the downward bias. */
     public static float pitchDegrees(float currentHealth, double timeSeconds) {
         float d = damage(currentHealth);
         return downwardPitchBiasDegrees(currentHealth)
-                + (float) (d * (1.5d + 3.0d * d) * Math.sin(timeSeconds * 5.1d + 1.2d));
+                + (float) (d * (2.0d + 4.0d * d) * Math.sin(timeSeconds * 5.1d + 1.2d));
     }
 
     /** Yaw wobble in degrees. */

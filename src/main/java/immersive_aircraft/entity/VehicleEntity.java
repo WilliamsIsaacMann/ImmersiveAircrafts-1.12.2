@@ -697,7 +697,7 @@ public abstract class VehicleEntity extends Entity {
 
             Vec3d speed = getSpeedVector();
             // More damage produces more vanilla smoke puffs from the broken airframe.
-            int puffs = 1 + MathHelper.floor((1.0f - getHealth()) * 4.0f);
+            int puffs = 1 + MathHelper.floor((1.0f - getHealth()) * 6.0f);
             for (int i = 0; i < puffs; i++) {
                 double jx = (rand.nextDouble() - 0.5) * 0.35;
                 double jy = rand.nextDouble() * 0.10;

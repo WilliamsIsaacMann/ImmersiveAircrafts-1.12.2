@@ -29,6 +29,8 @@ public final class DamagePerformance {
     public static final float MIN_HEALTH_CLIMB = 0.30f;
     /** Pitch rotation rate at zero health: full tilt is still reachable, just 5x slower. */
     public static final float MIN_HEALTH_TILT_RATE = 0.20f;
+    /** Extra airborne lift loss on a complete wreck (airborne gravity-only; ground takeoff unchanged). */
+    public static final float AIRBORNE_LIFT_LOSS = 0.45f;
     /** Upstream airplane gravity coefficient; pull-up lift is always capped below this. */
     public static final double GRAVITY = 0.04d;
     /** At zero forward speed, a full pull-up supplies up to 35% of gravity as upward lift. */
@@ -103,6 +105,18 @@ public final class DamagePerformance {
     public static float climbFactor(float currentHealth) {
         float t = integrity(currentHealth);
         return TAKEOFF_LIFT_COMPENSATION * (MIN_HEALTH_CLIMB + (1.0f - MIN_HEALTH_CLIMB) * t);
+    }
+
+    /**
+     * Airborne-only aerodynamic lift retention: 1.0 while healthy or mildly damaged,
+     * falling quadratically to {@code 1 - AIRBORNE_LIFT_LOSS} (0.55) on a wreck. Applied
+     * ONLY in the air to gravity cancellation so the damaged plane loses lift and must be
+     * actively flown, while {@link #liftFactor} still guarantees broken-runway takeoff at
+     * full speed (ground gravity stays lift-saturated).
+     */
+    public static float airborneLiftFactor(float currentHealth) {
+        float d = 1.0f - health(currentHealth);
+        return 1.0f - AIRBORNE_LIFT_LOSS * d * d;
     }
 
     /** Steering and roll authority scale, down to 45% at zero health. */

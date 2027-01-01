@@ -39,7 +39,13 @@ public abstract class AirplaneEntity extends AircraftEntity {
     @Override
     protected double getGravity() {
         Vec3d direction = toVec3d(getForwardDirection());
-        double lift = getLiftEfficiency(direction, 1.0 - Math.abs(direction.y));
+        // Ground lift stays fully compensated so a broken plane can still take off at
+        // full speed; airborne lift weakens progressively so doing nothing makes the
+        // damaged plane sink and the pilot must actively steer to stay aloft.
+        double lift = Math.min(1.0d, getLiftEfficiency(direction, 1.0 - Math.abs(direction.y)));
+        if (!onGround) {
+            lift *= DamagePerformance.airborneLiftFactor(getHealth());
+        }
         return (1.0 - lift) * 0.04d;
     }
 
