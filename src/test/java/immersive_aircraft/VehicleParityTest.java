@@ -189,7 +189,8 @@ public class VehicleParityTest {
     public void firstPersonCameraKeepsPlayerLookAndAddsOnlyVehicleTilt() throws Exception {
         String client = source("ClientMain.java");
         assertTrue(client.contains("event.setPitch(event.getPitch() + vehicle.getViewXRot(partialTicks));"));
-        assertTrue(client.contains("event.setRoll(-vehicle.getRoll(partialTicks));"));
+        assertTrue(client.contains("event.setRoll(event.getRoll() + vehicle.getRoll(partialTicks));"),
+                "first-person camera roll must add positive vehicle roll (upstream ZP(+roll)) so the plane reads level");
         assertFalse(client.contains("playerPitch"), "must not subtract/replace the player's look pitch");
         assertFalse(client.contains("playerYaw"), "must not subtract/replace the player's look yaw");
     }

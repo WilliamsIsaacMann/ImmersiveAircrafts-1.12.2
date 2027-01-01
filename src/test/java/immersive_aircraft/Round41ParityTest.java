@@ -29,7 +29,7 @@ public class Round41ParityTest {
         // Positive pitch is nose down in 1.12.2. At full damage even the wave's upward
         // peak never lifts the nose: the pilot must actively pull up to fight the wobble.
         assertEquals(DamageWobble.MAX_DOWNWARD_PITCH_BIAS_DEGREES,
-                DamageWobble.pitchDegrees(0.0f, 0.0d), 1e-5f);
+                DamageWobble.downwardPitchBiasDegrees(0.0f), 1e-5f);
         double minPitch = Double.POSITIVE_INFINITY;
         double maxPitch = Double.NEGATIVE_INFINITY;
         double sumPitch = 0.0d;
