@@ -10,9 +10,10 @@ import java.nio.file.Paths;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Round 37 flight-parity guards: damaged aircraft keep a positive lift/climb floor,
- * nose-up pitch is capped to realistic health-dependent angles, and S (pull) is the
- * pull-up input.
+ * Round 40 flight-parity guards: damaged aircraft keep positive lift/climb floors and
+ * full upstream tilt range (only the tilt rate slows with damage), airborne damage
+ * wobble is a real orientation change rather than a render-only shake, and S (pull)
+ * is the pull-up input.
  */
 public class PitchAndLiftParityTest {
     private static final float ENGINE_SPEED = 0.0275f;
@@ -75,25 +76,25 @@ public class PitchAndLiftParityTest {
     }
 
     @Test
-    public void maxPitchUpDecreasesWithDamageWhileNoseDownStaysCapped() {
-        assertEquals(22.0f, DamagePerformance.MAX_PITCH_UP_HEALTHY, 1e-5f);
-        assertEquals(6.0f, DamagePerformance.MIN_PITCH_UP_WRECK, 1e-5f);
-        assertEquals(35.0f, DamagePerformance.MAX_PITCH_DOWN_DEGREES, 1e-5f);
-        assertEquals(22.0f, DamagePerformance.maxPitchUpDegrees(1.0f), 1e-5f);
-        assertEquals(22.0f, DamagePerformance.maxPitchUpDegrees(DamagePerformance.DAMAGE_TOLERANCE), 1e-5f);
-        assertEquals(6.0f, DamagePerformance.maxPitchUpDegrees(0.0f), 1e-5f);
-        assertEquals(22.0f, DamagePerformance.maxPitchUpDegrees(Float.NaN), 1e-5f);
-        assertEquals(6.0f, DamagePerformance.maxPitchUpDegrees(-1.0f), 1e-5f);
+    public void fullTiltRangeIsReachableAtAnyDamageButTiltRateGetsSlower() {
+        assertEquals(1.0f, DamagePerformance.tiltRateFactor(1.0f), 1e-5f);
+        assertEquals(1.0f, DamagePerformance.tiltRateFactor(Float.NaN), 1e-5f);
+        assertEquals(1.0f, DamagePerformance.tiltRateFactor(DamagePerformance.DAMAGE_TOLERANCE), 1e-5f);
+        assertEquals(DamagePerformance.MIN_HEALTH_TILT_RATE, DamagePerformance.tiltRateFactor(0.0f), 1e-5f);
+        assertEquals(DamagePerformance.MIN_HEALTH_TILT_RATE, DamagePerformance.tiltRateFactor(-1.0f), 1e-5f);
 
-        float previous = DamagePerformance.maxPitchUpDegrees(0.0f);
+        float previous = DamagePerformance.tiltRateFactor(0.0f);
         for (int i = 1; i <= 20; i++) {
-            float limit = DamagePerformance.maxPitchUpDegrees(i / 20.0f);
-            assertTrue(limit >= previous, "nose-up limit must increase monotonically with health");
-            assertTrue(limit >= 6.0f && limit <= 22.0f, "nose-up limit must stay within realistic bounds");
-            previous = limit;
+            float rate = DamagePerformance.tiltRateFactor(i / 20.0f);
+            assertTrue(rate >= previous, "tilt rate must increase monotonically with health");
+            assertTrue(rate >= DamagePerformance.MIN_HEALTH_TILT_RATE && rate <= 1.0f,
+                    "tilt rate must stay within [0.20, 1.0]");
+            previous = rate;
         }
-        assertTrue(DamagePerformance.maxPitchUpDegrees(0.5f) < 22.0f,
-                "a damaged plane must have a smaller nose-up limit than a healthy one");
+        assertTrue(DamagePerformance.tiltRateFactor(0.5f) < 1.0f,
+                "a damaged plane must tilt more slowly than a healthy one");
+        assertTrue(DamagePerformance.tiltRateFactor(0.0f) > 0.0f,
+                "a wreck must still be able to reach full tilt eventually, never locked");
     }
 
     @Test
@@ -116,26 +117,24 @@ public class PitchAndLiftParityTest {
     }
 
     @Test
-    public void damagedPlaneAtCruiseStillClimbsSlowlyWithReducedPitch() {
+    public void damagedPlaneAtFullTiltClimbsSlowlyButStillClimbs() {
         double cruise = healthyCruise();
-        float healthyPitch = DamagePerformance.maxPitchUpDegrees(1.0f);
+        double fullTiltDegrees = 45.0d;
         double healthyLift = Math.min(1.0d, cruise * 0.15 * 10.0 * DamagePerformance.liftFactor(1.0f));
         double healthyGravity = DamagePerformance.GRAVITY * (1.0d - healthyLift);
         double healthyUp = ENGINE_SPEED * ENGINE_THRUST_SCALE * DamagePerformance.speedFactor(1.0f)
-                * DamagePerformance.climbFactor(1.0f) * Math.sin(Math.toRadians(healthyPitch));
+                * DamagePerformance.climbFactor(1.0f) * Math.sin(Math.toRadians(fullTiltDegrees));
         double healthyNet = healthyUp - healthyGravity;
-        assertTrue(healthyNet > 0.0d, "healthy plane must climb at max pitch-up");
+        assertTrue(healthyNet > 0.0d, "healthy plane must climb at full tilt-up");
 
-        // Two survival punches (~0.667 health): pitch cap and climb factor both shrink,
-        // but lift saturation at the plane's own max speed still allows takeoff/climb.
+        // Two survival punches (~0.667 health): climb factor is lower but full tilt remains
+        // available, and lift saturation at the plane's own max speed still allows takeoff.
         float mild = 0.667f;
-        float mildPitch = DamagePerformance.maxPitchUpDegrees(mild);
-        assertTrue(mildPitch < healthyPitch, "damaged nose-up limit must be lower than healthy");
         double mildCruise = cruise * DamagePerformance.healthSpeed(mild);
         double mildLift = Math.min(1.0d, mildCruise * 0.15 * 10.0 * DamagePerformance.liftFactor(mild));
         double mildGravity = DamagePerformance.GRAVITY * (1.0d - mildLift);
         double mildUp = ENGINE_SPEED * ENGINE_THRUST_SCALE * DamagePerformance.speedFactor(mild)
-                * DamagePerformance.climbFactor(mild) * Math.sin(Math.toRadians(mildPitch));
+                * DamagePerformance.climbFactor(mild) * Math.sin(Math.toRadians(fullTiltDegrees));
         double mildNet = mildUp - mildGravity;
         assertEquals(0.0d, mildGravity, 1e-9d, "damaged plane must have zero gravity at its own max cruise");
         assertTrue(mildNet > 0.0d, "mildly damaged plane must still climb (net=" + mildNet + ")");
@@ -143,38 +142,32 @@ public class PitchAndLiftParityTest {
     }
 
     @Test
-    public void pitchCapAndPullUpSignAreWiredIntoPhysics() throws Exception {
+    public void fullTiltPhysicalWobbleAndPullUpSignAreWiredIntoPhysics() throws Exception {
         String damage = source("immersive_aircraft/entity/misc/DamagePerformance.java");
         assertTrue(damage.contains("TAKEOFF_LIFT_COMPENSATION / healthSpeed(currentHealth)"),
                 "damaged lift must compensate for lower top speed so takeoff still occurs");
         assertTrue(damage.contains("MIN_HEALTH_CLIMB = 0.30f"));
-        assertTrue(damage.contains("MAX_PITCH_UP_HEALTHY = 22.0f"));
-        assertTrue(damage.contains("MIN_PITCH_UP_WRECK = 6.0f"));
-        assertTrue(damage.contains("MAX_PITCH_DOWN_DEGREES = 35.0f"));
-        assertTrue(damage.contains("public static float maxPitchUpDegrees(float currentHealth)"));
+        assertTrue(damage.contains("MIN_HEALTH_TILT_RATE = 0.20f"));
+        assertTrue(damage.contains("public static float tiltRateFactor(float currentHealth)"));
+        assertFalse(damage.contains("maxPitchUpDegrees"), "health-dependent pitch cap must be removed");
+        assertFalse(damage.contains("MAX_PITCH_DOWN_DEGREES"), "pitch angle must not be capped");
 
         String aircraft = source("immersive_aircraft/entity/AircraftEntity.java");
-        assertTrue(aircraft.contains("protected void clampPitch()"));
-        assertTrue(aircraft.contains("-DamagePerformance.maxPitchUpDegrees(getHealth())"));
-        assertTrue(aircraft.contains("DamagePerformance.MAX_PITCH_DOWN_DEGREES"));
-        assertTrue(aircraft.contains("clampPitch();"), "clampPitch must be invoked after pitch adjustments");
-        // Called from both updateController (after the stabilizer) and updateVelocity (after ground/wind pitch).
-        int controllerStart = aircraft.indexOf("protected void updateController()");
-        int velocityStart = aircraft.indexOf("protected void updateVelocity()");
-        assertTrue(controllerStart >= 0 && velocityStart > controllerStart);
-        assertTrue(aircraft.substring(controllerStart, velocityStart).contains("clampPitch();"),
-                "updateController must call clampPitch after its setXRot calls");
-        assertTrue(aircraft.substring(velocityStart).contains("clampPitch();"),
-                "updateVelocity must call clampPitch for ground and wind pitch changes");
+        assertFalse(aircraft.contains("clampPitch"), "full upstream pitch range must not be clamped");
+        assertTrue(aircraft.contains("getProperties().get(VehicleStat.PITCH_SPEED)"),
+                "pitch must still use the upstream full-rate PITCH_SPEED");
+        assertTrue(aircraft.contains("* DamagePerformance.tiltRateFactor(getHealth())"),
+                "damage must slow tilt rate, not tilt range");
+        assertTrue(aircraft.contains("applyDamageWobble()"), "physical wobble must be applied each control tick");
 
         String airplane = source("immersive_aircraft/entity/AirplaneEntity.java");
         assertTrue(airplane.contains("MathHelper.clamp(-pressingInterpolatedZ.getSmooth(), 0.0f, 1.0f)"),
                 "S (pull, negative Z input) must be the pull-up direction");
         assertTrue(airplane.contains("acceleration.y *= DamagePerformance.climbFactor(getHealth());"));
 
-        // Damage wobble must only play once the aircraft is airborne.
+        // Wobble must be a real entity attitude change (not render-only) and airborne-only.
         String renderer = source("immersive_aircraft/client/render/entity/renderer/VehicleEntityRenderer.java");
-        assertTrue(renderer.contains("if (damage > 0.001f && !entity.onGround)"),
-                "visual damage wobble must be gated on being airborne");
+        assertFalse(renderer.contains("GlStateManager.rotate(yawWobble"),
+                "render-only wobble must be replaced by physical attitude wobble");
     }
 }

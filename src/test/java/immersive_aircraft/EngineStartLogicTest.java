@@ -127,11 +127,24 @@ public class EngineStartLogicTest {
         assertTrue(engine.contains("org.apache.logging.log4j.LogManager"));
         assertFalse(engine.contains("client."), "EngineVehicle must not reference client-only classes");
 
+        String aircraft = source("immersive_aircraft/entity/AircraftEntity.java");
+        assertTrue(aircraft.contains("private void applyDamageWobble()"),
+                "damage wobble must perturb real entity attitude");
+        assertTrue(aircraft.contains("setXRot(rotationPitch + (pitch - lastWobblePitch))"));
+        assertTrue(aircraft.contains("setYRot(rotationYaw + (yaw - lastWobbleYaw))"));
+        assertTrue(aircraft.contains("setZRot(getRoll() + (roll - lastWobbleRoll))"));
+        assertTrue(aircraft.contains("if (!onGround && damage > 0.001f)"),
+                "physical wobble only while airborne and damaged");
+
         String renderer = source("immersive_aircraft/client/render/entity/renderer/VehicleEntityRenderer.java");
-        assertTrue(renderer.contains("float damage = 1.0f - MathHelper.clamp(entity.getHealth(), 0.0f, 1.0f)"));
-        assertTrue(renderer.contains("damage * 4.5"));
-        assertTrue(renderer.contains("Math.sin(t * 7.3)"));
-        assertTrue(renderer.contains("damage * 2.0 * Math.sin(t * 5.1 + 1.2)"));
-        assertTrue(renderer.contains("damage * 1.2 * Math.sin(t * 3.7 + 0.6)"));
+        assertFalse(renderer.contains("damage * 4.5"),
+                "render-only damage wobble must be replaced by physical attitude wobble");
+        assertFalse(renderer.contains("Math.sin(t * 7.3)"));
+
+        // Periodic 20-second damaged-engine power cut requiring pilot re-enable.
+        assertTrue(engine.contains("EngineFailureLogic.FAILURE_INTERVAL_TICKS"));
+        assertTrue(engine.contains("EngineFailureLogic.failureChance(getHealth())"));
+        assertTrue(engine.contains("engineCutAwaitingRelease"));
+        assertTrue(engine.contains("damaged engine power lost"));
     }
 }

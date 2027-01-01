@@ -8,6 +8,7 @@ import immersive_aircraft.config.Config;
 import immersive_aircraft.entity.inventory.VehicleInventoryDescription;
 import immersive_aircraft.entity.inventory.slots.SlotDescription;
 import immersive_aircraft.entity.misc.DamagePerformance;
+import immersive_aircraft.entity.misc.EngineFailureLogic;
 import immersive_aircraft.entity.misc.EngineStartLogic;
 import immersive_aircraft.item.upgrade.VehicleStat;
 import immersive_aircraft.network.c2s.EnginePowerMessage;
@@ -80,6 +81,10 @@ public abstract class EngineVehicle extends InventoryVehicleEntity {
     private int stallCountdown;
     /** True while a successful start is running (server only). */
     private boolean engineRunning;
+    /** Ticks since the last 20-second damaged-engine failure roll (server only). */
+    private int engineFailureTicks;
+    /** After a random power cut, true until the pilot releases and re-enables the engine. */
+    private boolean engineCutAwaitingRelease;
 
     public enum GUI_STYLE {
         NONE,
@@ -171,6 +176,28 @@ public abstract class EngineVehicle extends InventoryVehicleEntity {
             if (engineRunning && getEngineTarget() <= 0.0f && stallCountdown <= 0) {
                 engineRunning = false;
                 startAttempts = 0;
+            }
+
+            // Broken planes can lose engine power at random once every 20 seconds.
+            // The chance rises from 70% at the damage onset to 95% on a wreck; the
+            // engine stays dead until the pilot lets off the throttle and re-enables it.
+            if (engineRunning && getHealth() < DamagePerformance.DAMAGE_TOLERANCE) {
+                if (++engineFailureTicks >= EngineFailureLogic.FAILURE_INTERVAL_TICKS) {
+                    engineFailureTicks = 0;
+                    float chance = EngineFailureLogic.failureChance(getHealth());
+                    if (rand.nextFloat() < chance) {
+                        setEngineTarget(0.0f);
+                        enginePower.reset(0.0f);
+                        engineRunning = false;
+                        startAttempts = 0;
+                        stallCountdown = 0;
+                        engineCutAwaitingRelease = true;
+                        LOGGER.info("[immersive_aircraft] damaged engine power lost: health={} chance={} "
+                                + "pilot must re-enable", getHealth(), chance);
+                    }
+                }
+            } else {
+                engineFailureTicks = 0;
             }
         }
 
@@ -343,6 +370,15 @@ public abstract class EngineVehicle extends InventoryVehicleEntity {
     }
 
     public void setEngineTarget(float engineTarget) {
+        // After a random damaged-engine power cut, ignore held throttle until the pilot
+        // actually releases the throttle and re-enables the engine themselves.
+        if (!world.isRemote && engineCutAwaitingRelease) {
+            if (engineTarget <= 0.0f) {
+                engineCutAwaitingRelease = false;
+            } else {
+                return;
+            }
+        }
         if (getFuelUtilization() > 0 || engineTarget == 0) {
             if (world.isRemote) {
                 if (isControlledByLocalInstance() && getEngineTarget() != engineTarget) {

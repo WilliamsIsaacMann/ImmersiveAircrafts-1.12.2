@@ -131,24 +131,52 @@ public abstract class AircraftEntity extends EngineVehicle {
         return (super.getGroundDecay() * gravity + (1.0f - gravity)) * (1.0f - upgrade) + upgrade;
     }
 
+    private float lastWobblePitch;
+    private float lastWobbleYaw;
+    private float lastWobbleRoll;
+
     @Override
     protected void updateController() {
         float control = DamagePerformance.controlFactor(getHealth());
         setYRot(rotationYaw - getProperties().get(VehicleStat.YAW_SPEED) * pressingInterpolatedX.getSmooth() * control);
 
         if (!onGround) {
-            setXRot(rotationPitch + getProperties().get(VehicleStat.PITCH_SPEED) * pressingInterpolatedZ.getSmooth() * control);
+            // Full upstream pitch range at any damage; damage only slows how fast it tilts.
+            setXRot(rotationPitch + getProperties().get(VehicleStat.PITCH_SPEED)
+                    * pressingInterpolatedZ.getSmooth() * DamagePerformance.tiltRateFactor(getHealth()));
         }
         setXRot(rotationPitch * (1.0f - getProperties().getAdditive(VehicleStat.STABILIZER)));
-        // Realistic nose-up limit shrinks with structural damage; nose-down stays capped.
-        clampPitch();
+        applyDamageWobble();
     }
 
-    /** Enforces the health-dependent nose-up and constant nose-down pitch limits. */
-    protected void clampPitch() {
-        setXRot(MathHelper.clamp(rotationPitch,
-                -DamagePerformance.maxPitchUpDegrees(getHealth()),
-                DamagePerformance.MAX_PITCH_DOWN_DEGREES));
+    /**
+     * Real (not render-only) wobble: perturbs the entity's actual pitch, yaw and roll
+     * while airborne and damaged, so thrust direction, lift and the pilot's camera all
+     * follow the wobble. Applied as a delta from the previous tick's wave so it oscillates
+     * around the commanded attitude instead of accumulating drift; exactly zero on the
+     * ground and at full health.
+     */
+    private void applyDamageWobble() {
+        float damage = 1.0f - MathHelper.clamp(getHealth(), 0.0f, 1.0f);
+        if (!onGround && damage > 0.001f) {
+            double t = world.getTotalWorldTime() / 20.0d;
+            float pitch = (float) (damage * 1.5d * Math.sin(t * 5.1d + 1.2d));
+            float yaw = (float) (damage * 1.0d * Math.sin(t * 3.7d + 0.6d));
+            float roll = (float) (damage * 3.0d * (Math.sin(t * 7.3d) + 0.35d * Math.sin(t * 11.7d)));
+            setXRot(rotationPitch + (pitch - lastWobblePitch));
+            setYRot(rotationYaw + (yaw - lastWobbleYaw));
+            setZRot(getRoll() + (roll - lastWobbleRoll));
+            lastWobblePitch = pitch;
+            lastWobbleYaw = yaw;
+            lastWobbleRoll = roll;
+        } else if (lastWobblePitch != 0.0f || lastWobbleYaw != 0.0f || lastWobbleRoll != 0.0f) {
+            setXRot(rotationPitch - lastWobblePitch);
+            setYRot(rotationYaw - lastWobbleYaw);
+            setZRot(getRoll() - lastWobbleRoll);
+            lastWobblePitch = 0.0f;
+            lastWobbleYaw = 0.0f;
+            lastWobbleRoll = 0.0f;
+        }
     }
 
     @Override
@@ -183,7 +211,6 @@ public abstract class AircraftEntity extends EngineVehicle {
             motionZ += effect.z * offsetStrength;
             velocityChanged = true;
         }
-        clampPitch();
     }
 
     @Override

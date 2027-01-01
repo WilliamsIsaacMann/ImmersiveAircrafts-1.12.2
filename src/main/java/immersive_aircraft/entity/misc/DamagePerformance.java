@@ -10,10 +10,9 @@ import net.minecraft.util.math.MathHelper;
  * Health is the upstream normalized {@code 0.0..1.0} vehicle health. Structural
  * tolerances are graded with {@link #DAMAGE_TOLERANCE}: light damage (down to
  * 80% health) leaves full lift and climb authority, while heavier damage degrades
- * speed only slightly (to 85% of healthy speed at zero health) but weakens lift,
- * climb, control and maximum nose-up pitch while keeping positive floors so a
- * wreck still generates slow lift, slows the propeller and makes the engine spool
- * up more slowly and stall on failed starts.</p>
+ * speed only slightly (to 85% of healthy speed at zero health), slows tilt/control
+ * response and climb authority, and progressively slows the propeller and engine
+ * spool-up. Full pitch range remains reachable at any damage, just more slowly.</p>
  */
 public final class DamagePerformance {
     /** Unboosted cruise and thrust are 10% slower than upstream 1.7.0. */
@@ -28,12 +27,8 @@ public final class DamagePerformance {
     public static final float MIN_HEALTH_CONTROL = 0.45f;
     /** Climb-authority floor at zero health: a wreck still lifts slowly, never zero. */
     public static final float MIN_HEALTH_CLIMB = 0.30f;
-    /** Realistic maximum nose-up pitch (degrees) at full structural integrity. */
-    public static final float MAX_PITCH_UP_HEALTHY = 22.0f;
-    /** Maximum nose-up pitch (degrees) on a wreck; nose-down remains unrestricted up to the cap. */
-    public static final float MIN_PITCH_UP_WRECK = 6.0f;
-    /** Realistic maximum nose-down pitch (degrees) at any health. */
-    public static final float MAX_PITCH_DOWN_DEGREES = 35.0f;
+    /** Pitch rotation rate at zero health: full tilt is still reachable, just 5x slower. */
+    public static final float MIN_HEALTH_TILT_RATE = 0.20f;
     /** Upstream airplane gravity coefficient; pull-up lift is always capped below this. */
     public static final double GRAVITY = 0.04d;
     /** At zero forward speed, a full pull-up supplies up to 35% of gravity as upward lift. */
@@ -95,7 +90,7 @@ public final class DamagePerformance {
      * {@code comp / healthSpeed} makes the achievable maximum cruise speed saturate
      * aerodynamic lift at EVERY health level, so a broken biplane still lifts off the
      * ground once it reaches full speed (more slowly, via {@link #climbFactor} and the
-     * reduced {@link #maxPitchUpDegrees}), instead of being stuck on the runway.
+     * reduced {@link #tiltRateFactor}), instead of being stuck on the runway.
      */
     public static float liftFactor(float currentHealth) {
         return TAKEOFF_LIFT_COMPENSATION / healthSpeed(currentHealth);
@@ -116,12 +111,13 @@ public final class DamagePerformance {
     }
 
     /**
-     * Realistic maximum nose-up pitch in degrees: 22 deg healthy down to 6 deg on a
-     * wreck, so a damaged airframe takes longer to gain altitude. Nose-down remains
-     * allowed up to {@link #MAX_PITCH_DOWN_DEGREES}.
+     * Pitch/tilt rate multiplier: 1x healthy down to {@link #MIN_HEALTH_TILT_RATE} on
+     * a wreck. The full upstream pitch range remains reachable at any damage; it simply
+     * takes progressively longer to get there, while climb force stays weak via
+     * {@link #climbFactor}.
      */
-    public static float maxPitchUpDegrees(float currentHealth) {
-        return MIN_PITCH_UP_WRECK + (MAX_PITCH_UP_HEALTHY - MIN_PITCH_UP_WRECK) * integrity(currentHealth);
+    public static float tiltRateFactor(float currentHealth) {
+        return MIN_HEALTH_TILT_RATE + (1.0f - MIN_HEALTH_TILT_RATE) * integrity(currentHealth);
     }
 
     /**
