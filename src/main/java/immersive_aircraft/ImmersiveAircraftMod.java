@@ -71,6 +71,7 @@ public final class ImmersiveAircraftMod implements IGuiHandler {
         Items.bootstrap();
         Entities.register(this);
         WeaponRegistry.registerEntities(this, 2);
+        CbcExplosion.preInit(event);
 
         MinecraftForge.EVENT_BUS.register(new CommonEvents());
         proxy.preInit(event);
