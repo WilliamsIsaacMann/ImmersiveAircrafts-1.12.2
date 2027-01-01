@@ -1,5 +1,6 @@
 package immersive_aircraft;
 
+import immersive_aircraft.client.render.entity.renderer.utils.DamageAppearance;
 import immersive_aircraft.entity.misc.DamagePerformance;
 import immersive_aircraft.entity.misc.DamageWobble;
 import org.junit.jupiter.api.Test;
