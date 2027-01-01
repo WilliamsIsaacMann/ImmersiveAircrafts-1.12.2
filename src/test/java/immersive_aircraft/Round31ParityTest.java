@@ -51,20 +51,19 @@ public class Round31ParityTest {
         assertEquals(0.90f, DamagePerformance.speedFactor(0.85f), 1e-5f);
         assertEquals(DamagePerformance.TAKEOFF_LIFT_COMPENSATION, DamagePerformance.liftFactor(0.85f), 1e-5f);
         assertEquals(DamagePerformance.TAKEOFF_LIFT_COMPENSATION, DamagePerformance.climbFactor(0.85f), 1e-5f);
-        // Below tolerance lift and climb degrade linearly but keep positive floors so a
-        // wreck still generates slow lift; full health keeps takeoff compensation unchanged.
+        // Below tolerance climb degrades linearly to a positive floor, while the lift
+        // coefficient is compensated by comp/healthSpeed so the lower damaged top speed
+        // still saturates lift and allows takeoff at full speed for any health.
         float tHalf = 0.5f / DamagePerformance.DAMAGE_TOLERANCE;
         float comp = DamagePerformance.TAKEOFF_LIFT_COMPENSATION;
         assertEquals(comp, DamagePerformance.liftFactor(1.0f), 1e-5f);
-        assertEquals(comp * (DamagePerformance.MIN_HEALTH_LIFT
-                        + (1.0f - DamagePerformance.MIN_HEALTH_LIFT) * tHalf),
-                DamagePerformance.liftFactor(0.5f), 1e-5f);
+        assertEquals(comp / DamagePerformance.healthSpeed(0.5f), DamagePerformance.liftFactor(0.5f), 1e-5f);
         assertEquals(comp * (DamagePerformance.MIN_HEALTH_CLIMB
                         + (1.0f - DamagePerformance.MIN_HEALTH_CLIMB) * tHalf),
                 DamagePerformance.climbFactor(0.5f), 1e-5f);
-        assertEquals(comp * DamagePerformance.MIN_HEALTH_LIFT, DamagePerformance.liftFactor(0.0f), 1e-5f);
+        assertEquals(comp / DamagePerformance.healthSpeed(0.0f), DamagePerformance.liftFactor(0.0f), 1e-5f);
         assertEquals(comp * DamagePerformance.MIN_HEALTH_CLIMB, DamagePerformance.climbFactor(0.0f), 1e-5f);
-        assertTrue(DamagePerformance.liftFactor(0.0f) > 0.0f, "a wreck must still have slow lift");
+        assertTrue(DamagePerformance.liftFactor(0.0f) > 0.0f, "a wreck must still have lift");
         assertTrue(DamagePerformance.climbFactor(0.0f) > 0.0f, "a wreck must still have slow climb");
         assertEquals(0.45f, DamagePerformance.controlFactor(0.0f), 1e-5f);
         assertEquals(1.0f, DamagePerformance.startupDelayFactor(1.0f), 1e-5f);
@@ -85,13 +84,13 @@ public class Round31ParityTest {
             float climb = DamagePerformance.climbFactor(h);
             float control = DamagePerformance.controlFactor(h);
             assertTrue(speed <= previousSpeed, "speed must degrade monotonically");
-            assertTrue(lift <= previousLift, "lift must degrade monotonically");
+            assertTrue(lift >= previousLift, "lift coefficient must compensate for lower damaged speed");
             assertTrue(climb <= previousClimb, "climb must degrade monotonically");
             assertTrue(control <= previousControl, "control must degrade monotonically");
             assertTrue(climb <= lift, "climb authority must not exceed lift efficiency");
             if (h < DamagePerformance.DAMAGE_TOLERANCE) {
                 assertTrue(speed < previousSpeed, "speed must fall below the tolerance window");
-                assertTrue(lift < previousLift, "lift must fall below the tolerance window");
+                assertTrue(lift > previousLift, "lift compensation must rise below the tolerance window");
                 assertTrue(climb < previousClimb, "climb must fall below the tolerance window");
                 assertTrue(control < previousControl, "control must fall below the tolerance window");
             }
@@ -151,25 +150,28 @@ public class Round31ParityTest {
         // Two survival punches leave ~0.667 health: aerodynamic lift plus nose-up thrust
         // must still beat gravity so the pilot can pull out of a dive / climb.
         float mild = 0.667f;
-        double mildLift = cruise * 0.15 * 10.0 * DamagePerformance.liftFactor(mild);
+        double mildCruise = cruise * DamagePerformance.healthSpeed(mild);
+        double mildLift = mildCruise * 0.15 * 10.0 * DamagePerformance.liftFactor(mild);
         double mildGravity = DamagePerformance.GRAVITY * (1.0 - Math.min(1.0, mildLift));
         double mildUpwardThrust = engineSpeed * 1.25
                 * DamagePerformance.speedFactor(mild) * DamagePerformance.climbFactor(mild)
                 * Math.sin(Math.toRadians(20.0));
+        assertTrue(mildLift >= 1.0d, "mildly damaged plane must saturate lift at its own max speed");
         assertTrue(mildUpwardThrust > mildGravity,
                 "mild damage must remain climbable (up=" + mildUpwardThrust + ", gravity=" + mildGravity + ")");
 
         // At half health climb authority is reduced but still positive (slow lift), and at
-        // zero health lift/climb keep positive floors while speed retains 85% of healthy.
+        // zero health lift compensates the 85% top speed so takeoff still occurs.
         float heavy = 0.5f;
-        double heavyLift = cruise * 0.15 * 10.0 * DamagePerformance.liftFactor(heavy);
+        double heavyCruise = cruise * DamagePerformance.healthSpeed(heavy);
+        double heavyLift = heavyCruise * 0.15 * 10.0 * DamagePerformance.liftFactor(heavy);
         double heavyUpwardThrust = engineSpeed * 1.25
                 * DamagePerformance.speedFactor(heavy) * DamagePerformance.climbFactor(heavy)
                 * Math.sin(Math.toRadians(20.0));
+        assertTrue(heavyLift >= 1.0d, "half-health plane must still take off at its own max speed");
         assertTrue(heavyUpwardThrust > 0.0d, "a damaged plane must still produce slow climb");
         assertTrue(heavyUpwardThrust < mildUpwardThrust, "climb must weaken relative to mild damage");
-        assertTrue(heavyLift < mildLift, "lift must weaken relative to mild damage");
-        assertEquals(DamagePerformance.TAKEOFF_LIFT_COMPENSATION * DamagePerformance.MIN_HEALTH_LIFT,
+        assertEquals(DamagePerformance.TAKEOFF_LIFT_COMPENSATION / DamagePerformance.healthSpeed(0.0f),
                 DamagePerformance.liftFactor(0.0f), 1e-6f);
         assertEquals(DamagePerformance.TAKEOFF_LIFT_COMPENSATION * DamagePerformance.MIN_HEALTH_CLIMB,
                 DamagePerformance.climbFactor(0.0f), 1e-6f);

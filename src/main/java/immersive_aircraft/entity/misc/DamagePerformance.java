@@ -26,8 +26,6 @@ public final class DamagePerformance {
     public static final float DAMAGE_TOLERANCE = 0.80f;
     /** Yaw/pitch/roll authority at zero health: still wobbly, but controllable. */
     public static final float MIN_HEALTH_CONTROL = 0.45f;
-    /** Lift efficiency floor at zero health: a wreck still generates slow lift. */
-    public static final float MIN_HEALTH_LIFT = 0.35f;
     /** Climb-authority floor at zero health: a wreck still lifts slowly, never zero. */
     public static final float MIN_HEALTH_CLIMB = 0.30f;
     /** Realistic maximum nose-up pitch (degrees) at full structural integrity. */
@@ -93,13 +91,14 @@ public final class DamagePerformance {
     }
 
     /**
-     * Lift and glide efficiency degrade linearly with structural integrity, but keep a
-     * positive {@link #MIN_HEALTH_LIFT} floor so a damaged plane still lifts slowly.
-     * Full health equals {@link #TAKEOFF_LIFT_COMPENSATION} (unchanged from round 36).
+     * Lift coefficient compensation for the slightly lower top speed of a damaged plane:
+     * {@code comp / healthSpeed} makes the achievable maximum cruise speed saturate
+     * aerodynamic lift at EVERY health level, so a broken biplane still lifts off the
+     * ground once it reaches full speed (more slowly, via {@link #climbFactor} and the
+     * reduced {@link #maxPitchUpDegrees}), instead of being stuck on the runway.
      */
     public static float liftFactor(float currentHealth) {
-        float t = integrity(currentHealth);
-        return TAKEOFF_LIFT_COMPENSATION * (MIN_HEALTH_LIFT + (1.0f - MIN_HEALTH_LIFT) * t);
+        return TAKEOFF_LIFT_COMPENSATION / healthSpeed(currentHealth);
     }
 
     /**

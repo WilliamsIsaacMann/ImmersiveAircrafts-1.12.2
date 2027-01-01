@@ -44,17 +44,16 @@ public class PitchAndLiftParityTest {
     @Test
     public void damagedLiftAndClimbKeepPositiveFloorsAndReachFullCompensationAtFullHealth() {
         float comp = DamagePerformance.TAKEOFF_LIFT_COMPENSATION;
-        assertEquals(0.35f, DamagePerformance.MIN_HEALTH_LIFT, 1e-5f);
         assertEquals(0.30f, DamagePerformance.MIN_HEALTH_CLIMB, 1e-5f);
-        assertEquals(comp * DamagePerformance.MIN_HEALTH_LIFT, DamagePerformance.liftFactor(0.0f), 1e-5f);
+        assertEquals(comp / DamagePerformance.healthSpeed(0.0f), DamagePerformance.liftFactor(0.0f), 1e-5f);
         assertEquals(comp * DamagePerformance.MIN_HEALTH_CLIMB, DamagePerformance.climbFactor(0.0f), 1e-5f);
-        assertTrue(DamagePerformance.liftFactor(0.0f) > 0.0f, "a wreck must still generate slow lift");
+        assertTrue(DamagePerformance.liftFactor(0.0f) > 0.0f, "a wreck must still generate lift");
         assertTrue(DamagePerformance.climbFactor(0.0f) > 0.0f, "a wreck must still generate slow climb");
         assertEquals(comp, DamagePerformance.liftFactor(1.0f), 1e-5f);
         assertEquals(comp, DamagePerformance.climbFactor(1.0f), 1e-5f);
         assertEquals(comp, DamagePerformance.liftFactor(Float.NaN), 1e-5f);
         assertEquals(comp, DamagePerformance.climbFactor(Float.NaN), 1e-5f);
-        assertEquals(comp * DamagePerformance.MIN_HEALTH_LIFT, DamagePerformance.liftFactor(-2.0f), 1e-5f);
+        assertEquals(comp / DamagePerformance.healthSpeed(0.0f), DamagePerformance.liftFactor(-2.0f), 1e-5f);
         assertEquals(comp * DamagePerformance.MIN_HEALTH_CLIMB, DamagePerformance.climbFactor(-2.0f), 1e-5f);
         // Mild damage up to DAMAGE_TOLERANCE keeps full healthy lift/climb.
         assertEquals(comp, DamagePerformance.liftFactor(DamagePerformance.DAMAGE_TOLERANCE), 1e-5f);
@@ -66,7 +65,7 @@ public class PitchAndLiftParityTest {
             float h = i / 20.0f;
             float lift = DamagePerformance.liftFactor(h);
             float climb = DamagePerformance.climbFactor(h);
-            assertTrue(lift >= prevLift, "lift must increase monotonically with health");
+            assertTrue(lift <= prevLift, "lift compensation must decrease monotonically as health recovers");
             assertTrue(climb >= prevClimb, "climb must increase monotonically with health");
             assertTrue(lift > 0.0f && climb > 0.0f, "lift and climb must never collapse to zero");
             assertTrue(climb <= lift, "climb authority must not exceed lift efficiency");
@@ -105,11 +104,15 @@ public class PitchAndLiftParityTest {
         assertTrue(liftAtCruise >= 1.0d,
                 "healthy cruise must saturate aerodynamic lift so takeoff occurs at max speed (lift=" + liftAtCruise + ")");
 
-        // Positive lift floor on a wreck softens gravity even when the engine is out.
-        double wreckLift = Math.min(1.0d, cruise * 0.15 * 10.0 * DamagePerformance.liftFactor(0.0f));
-        assertTrue(wreckLift > 0.0d);
-        assertTrue(DamagePerformance.GRAVITY * (1.0d - wreckLift) < DamagePerformance.GRAVITY,
-                "a wreck's positive lift floor must reduce falling acceleration");
+        // The damaged plane has a lower maximum speed, but lift compensation guarantees it
+        // still saturates lift (zero gravity) at its OWN full speed at every health level.
+        for (int i = 0; i <= 10; i++) {
+            float h = i / 10.0f;
+            double speed = cruise * DamagePerformance.healthSpeed(h);
+            double lift = speed * 0.15 * 10.0 * DamagePerformance.liftFactor(h);
+            assertTrue(lift >= 1.0d,
+                    "damaged plane must take off at max speed for health=" + h + " (lift=" + lift + ")");
+        }
     }
 
     @Test
@@ -124,25 +127,26 @@ public class PitchAndLiftParityTest {
         assertTrue(healthyNet > 0.0d, "healthy plane must climb at max pitch-up");
 
         // Two survival punches (~0.667 health): pitch cap and climb factor both shrink,
-        // but the damaged plane still gains altitude more slowly than a healthy one.
+        // but lift saturation at the plane's own max speed still allows takeoff/climb.
         float mild = 0.667f;
         float mildPitch = DamagePerformance.maxPitchUpDegrees(mild);
         assertTrue(mildPitch < healthyPitch, "damaged nose-up limit must be lower than healthy");
-        double mildLift = Math.min(1.0d, cruise * 0.15 * 10.0 * DamagePerformance.liftFactor(mild));
+        double mildCruise = cruise * DamagePerformance.healthSpeed(mild);
+        double mildLift = Math.min(1.0d, mildCruise * 0.15 * 10.0 * DamagePerformance.liftFactor(mild));
         double mildGravity = DamagePerformance.GRAVITY * (1.0d - mildLift);
         double mildUp = ENGINE_SPEED * ENGINE_THRUST_SCALE * DamagePerformance.speedFactor(mild)
                 * DamagePerformance.climbFactor(mild) * Math.sin(Math.toRadians(mildPitch));
         double mildNet = mildUp - mildGravity;
+        assertEquals(0.0d, mildGravity, 1e-9d, "damaged plane must have zero gravity at its own max cruise");
         assertTrue(mildNet > 0.0d, "mildly damaged plane must still climb (net=" + mildNet + ")");
         assertTrue(mildNet < healthyNet, "damaged climb must be slower than healthy climb");
-        assertTrue(mildGravity < DamagePerformance.GRAVITY,
-                "positive lift floor must keep gravity below the unlifted value on a damaged plane");
     }
 
     @Test
     public void pitchCapAndPullUpSignAreWiredIntoPhysics() throws Exception {
         String damage = source("immersive_aircraft/entity/misc/DamagePerformance.java");
-        assertTrue(damage.contains("MIN_HEALTH_LIFT = 0.35f"));
+        assertTrue(damage.contains("TAKEOFF_LIFT_COMPENSATION / healthSpeed(currentHealth)"),
+                "damaged lift must compensate for lower top speed so takeoff still occurs");
         assertTrue(damage.contains("MIN_HEALTH_CLIMB = 0.30f"));
         assertTrue(damage.contains("MAX_PITCH_UP_HEALTHY = 22.0f"));
         assertTrue(damage.contains("MIN_PITCH_UP_WRECK = 6.0f"));
@@ -167,5 +171,10 @@ public class PitchAndLiftParityTest {
         assertTrue(airplane.contains("MathHelper.clamp(-pressingInterpolatedZ.getSmooth(), 0.0f, 1.0f)"),
                 "S (pull, negative Z input) must be the pull-up direction");
         assertTrue(airplane.contains("acceleration.y *= DamagePerformance.climbFactor(getHealth());"));
+
+        // Damage wobble must only play once the aircraft is airborne.
+        String renderer = source("immersive_aircraft/client/render/entity/renderer/VehicleEntityRenderer.java");
+        assertTrue(renderer.contains("if (damage > 0.001f && !entity.onGround)"),
+                "visual damage wobble must be gated on being airborne");
     }
 }
