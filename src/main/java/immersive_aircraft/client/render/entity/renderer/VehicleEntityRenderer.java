@@ -71,12 +71,10 @@ public abstract class VehicleEntityRenderer<T extends VehicleEntity> extends Ren
         // Render model
         BBModel bbModel = BBModelLoader.MODELS.get(getModelId());
         if (bbModel != null) {
-            float health = entity.getHealth();
-            float r = health * 0.6f + 0.4f;
-            float g = health * 0.4f + 0.6f;
-            float b = health * 0.4f + 0.6f;
+            // Damage appearance comes from real-time pixel/face damage (DamageAppearance and
+            // DamageTextureManager), not from a blanket health-driven vertex darkening.
             GlStateManager.color(1.0f, 1.0f, 1.0f, 1.0f);
-            BBModelRenderer.renderModel(bbModel, entity, time, getModel(entity), r, g, b, 1.0f);
+            BBModelRenderer.renderModel(bbModel, entity, time, getModel(entity), 1.0f, 1.0f, 1.0f, 1.0f);
         }
     }
 

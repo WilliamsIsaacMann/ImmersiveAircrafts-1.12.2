@@ -40,33 +40,53 @@ public class Round31ParityTest {
         assertEquals(0.90f, DamagePerformance.BASE_SPEED_FACTOR, 1e-5f);
         assertEquals(0.20f, DamagePerformance.MIN_HEALTH_SPEED, 1e-5f);
         assertEquals(0.20f, DamagePerformance.MIN_HEALTH_CONTROL, 1e-5f);
+        assertEquals(0.80f, DamagePerformance.DAMAGE_TOLERANCE, 1e-5f);
 
         assertEquals(0.90f, DamagePerformance.speedFactor(1.0f), 1e-5f);
         assertEquals(0.18f, DamagePerformance.speedFactor(0.0f), 1e-5f);
+        assertEquals(0.18f, 0.20f * DamagePerformance.speedFactor(1.0f), 1e-5f);
         assertEquals(0.20f, DamagePerformance.boostFactor(0.0f), 1e-5f);
         assertEquals(1.0f, DamagePerformance.boostFactor(1.0f), 1e-5f);
-        // Lift and climb collapse quadratically: pulling up cannot lift a wreck.
-        // At full health, takeoff compensation keeps lift saturation reachable at 10% calmer cruise.
+        // Mild damage (down to 80% health) keeps full structural performance.
+        assertEquals(0.90f, DamagePerformance.speedFactor(0.85f), 1e-5f);
+        assertEquals(DamagePerformance.TAKEOFF_LIFT_COMPENSATION, DamagePerformance.liftFactor(0.85f), 1e-5f);
+        assertEquals(DamagePerformance.TAKEOFF_LIFT_COMPENSATION, DamagePerformance.climbFactor(0.85f), 1e-5f);
+        // Below tolerance lift degrades as integrity^1.5 and climb linearly; a wreck has none.
+        // At full health takeoff compensation keeps lift saturation reachable at 10% calmer cruise.
+        float tHalf = 0.5f / DamagePerformance.DAMAGE_TOLERANCE;
         assertEquals(DamagePerformance.TAKEOFF_LIFT_COMPENSATION, DamagePerformance.liftFactor(1.0f), 1e-5f);
-        assertEquals(DamagePerformance.TAKEOFF_LIFT_COMPENSATION * 0.25f, DamagePerformance.liftFactor(0.5f), 1e-5f);
+        assertEquals(DamagePerformance.TAKEOFF_LIFT_COMPENSATION * tHalf * (float) Math.sqrt(tHalf),
+                DamagePerformance.liftFactor(0.5f), 1e-5f);
+        assertEquals(DamagePerformance.TAKEOFF_LIFT_COMPENSATION * tHalf,
+                DamagePerformance.climbFactor(0.5f), 1e-5f);
         assertEquals(0.0f, DamagePerformance.liftFactor(0.0f), 1e-5f);
         assertEquals(0.0f, DamagePerformance.climbFactor(0.0f), 1e-5f);
         assertEquals(0.20f, DamagePerformance.controlFactor(0.0f), 1e-5f);
 
         float previousSpeed = DamagePerformance.speedFactor(1.0f);
         float previousLift = DamagePerformance.liftFactor(1.0f);
+        float previousClimb = DamagePerformance.climbFactor(1.0f);
         float previousControl = DamagePerformance.controlFactor(1.0f);
         for (int i = 1; i <= 10; i++) {
             float h = 1.0f - i / 10.0f;
             float speed = DamagePerformance.speedFactor(h);
             float lift = DamagePerformance.liftFactor(h);
+            float climb = DamagePerformance.climbFactor(h);
             float control = DamagePerformance.controlFactor(h);
-            assertTrue(speed < previousSpeed, "speed must degrade monotonically");
-            assertTrue(lift < previousLift, "lift must degrade monotonically");
-            assertTrue(control < previousControl, "control must degrade monotonically");
-            assertEquals(lift, DamagePerformance.climbFactor(h), 1e-5f);
+            assertTrue(speed <= previousSpeed, "speed must degrade monotonically");
+            assertTrue(lift <= previousLift, "lift must degrade monotonically");
+            assertTrue(climb <= previousClimb, "climb must degrade monotonically");
+            assertTrue(control <= previousControl, "control must degrade monotonically");
+            assertTrue(lift <= climb, "lift must not exceed climb authority");
+            if (h < DamagePerformance.DAMAGE_TOLERANCE) {
+                assertTrue(speed < previousSpeed, "speed must fall below the tolerance window");
+                assertTrue(lift < previousLift, "lift must fall below the tolerance window");
+                assertTrue(climb < previousClimb, "climb must fall below the tolerance window");
+                assertTrue(control < previousControl, "control must fall below the tolerance window");
+            }
             previousSpeed = speed;
             previousLift = lift;
+            previousClimb = climb;
             previousControl = control;
         }
         assertEquals(DamagePerformance.speedFactor(1.0f), DamagePerformance.speedFactor(2.0f), 1e-5f);
@@ -97,6 +117,48 @@ public class Round31ParityTest {
                 "healthy 10%-calmer cruise must still saturate lift (cruise=" + cruise + ", lift=" + liftAtCruise + ")");
         assertTrue(cruise < 0.674,
                 "unboosted cruise must actually be slower than upstream (cruise=" + cruise + ")");
+    }
+
+    @Test
+    public void mildDamageRemainsClimbableWhileHeavyDamageStruggles() {
+        // Same longitudinal balance as healthyCruiseReachesTakeoffLiftDespiteTenPercentCalmerThrust.
+        float engineSpeed = 0.0275f;
+        float maxSpeed = engineSpeed * 500.0f * DamagePerformance.BASE_SPEED_FACTOR;
+        float decay = (1.0f - 0.995f * 0.999f);
+        double low = 0.0;
+        double high = 0.8;
+        for (int i = 0; i < 80; i++) {
+            double v = 0.5 * (low + high);
+            float taper = (float) MathHelperClamp((1.0 - v * 20.0 / maxSpeed) / 0.25, 0.0, 1.0);
+            float thrust = (float) (Math.pow(1.0, 2.0) * engineSpeed * 1.25)
+                    * DamagePerformance.BASE_SPEED_FACTOR * taper;
+            if (thrust > decay * v) low = v;
+            else high = v;
+        }
+        double cruise = 0.5 * (low + high);
+
+        // Two survival punches leave ~0.667 health: aerodynamic lift plus nose-up thrust
+        // must still beat gravity so the pilot can pull out of a dive / climb.
+        float mild = 0.667f;
+        double mildLift = cruise * 0.15 * 10.0 * DamagePerformance.liftFactor(mild);
+        double mildGravity = DamagePerformance.GRAVITY * (1.0 - Math.min(1.0, mildLift));
+        double mildUpwardThrust = engineSpeed * 1.25
+                * DamagePerformance.speedFactor(mild) * DamagePerformance.climbFactor(mild)
+                * Math.sin(Math.toRadians(20.0));
+        assertTrue(mildUpwardThrust > mildGravity,
+                "mild damage must remain climbable (up=" + mildUpwardThrust + ", gravity=" + mildGravity + ")");
+
+        // At half health it should struggle, and at zero health lift/climb are gone with 20% speed.
+        float heavy = 0.5f;
+        double heavyLift = cruise * 0.15 * 10.0 * DamagePerformance.liftFactor(heavy);
+        double heavyGravity = DamagePerformance.GRAVITY * (1.0 - Math.min(1.0, heavyLift));
+        double heavyUpwardThrust = engineSpeed * 1.25
+                * DamagePerformance.speedFactor(heavy) * DamagePerformance.climbFactor(heavy)
+                * Math.sin(Math.toRadians(20.0));
+        assertTrue(heavyUpwardThrust < heavyGravity, "half-health plane must struggle to climb");
+        assertEquals(0.0f, DamagePerformance.liftFactor(0.0f), 1e-6f);
+        assertEquals(0.0f, DamagePerformance.climbFactor(0.0f), 1e-6f);
+        assertEquals(0.20f * DamagePerformance.speedFactor(1.0f), DamagePerformance.speedFactor(0.0f), 1e-6f);
     }
 
     private static double MathHelperClamp(double value, double min, double max) {
