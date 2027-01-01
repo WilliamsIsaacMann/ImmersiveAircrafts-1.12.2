@@ -7,6 +7,7 @@ import immersive_aircraft.client.OverlayRenderer;
 import immersive_aircraft.client.TorchLightManager;
 import immersive_aircraft.client.gui.GuiVehicle;
 import immersive_aircraft.client.hud.HudCanvas;
+import immersive_aircraft.client.particle.CBCExplosionClient;
 import immersive_aircraft.client.render.entity.renderer.BiplaneEntityRenderer;
 import immersive_aircraft.client.render.entity.renderer.IAPlayerRenderer;
 import immersive_aircraft.client.render.entity.renderer.bullet.BulletEntityRenderer;
@@ -89,6 +90,7 @@ public class ClientMain extends ServerMain {
         Main.cameraGetter = ActiveRenderInfo::getCameraPosition;
         Main.firstPersonGetter = () -> Minecraft.getMinecraft().gameSettings.thirdPersonView == 0;
         Main.debouncingGetter = KeyBindings::debounce;
+        CBCExplosionClient.install();
     }
 
     @Override

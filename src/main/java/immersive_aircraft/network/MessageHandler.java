@@ -25,6 +25,7 @@ public interface MessageHandler {
     int FIRE_RESPONSE = 11;
     int VEHICLE_UPGRADES = 12;
     int OPEN_VEHICLE_INVENTORY = 13;
+    int EXPLOSION_EFFECT = 14;
 
     Logger LOGGER = LogManager.getLogger();
 
@@ -50,6 +51,7 @@ public interface MessageHandler {
         NetworkHandler.register(FIRE_RESPONSE, FireResponse.class);
         NetworkHandler.register(VEHICLE_UPGRADES, VehicleUpgradesMessage.class);
         NetworkHandler.register(OPEN_VEHICLE_INVENTORY, OpenVehicleInventoryMessage.class);
+        NetworkHandler.register(EXPLOSION_EFFECT, ExplosionEffectMessage.class);
     }
 
     static void init() {

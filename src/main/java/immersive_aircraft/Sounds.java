@@ -29,6 +29,9 @@ public interface Sounds {
     SoundEvent WOOSH = create("woosh");
     SoundEvent REPAIR = create("repair");
     SoundEvent CANNON = create("cannon");
+    SoundEvent SHELL_EXPLOSION = create("shell_explosion");
+    SoundEvent SHELL_EXPLOSION_1 = create("shell_explosion_1");
+    SoundEvent SHELL_EXPLOSION_2 = create("shell_explosion_2");
 
     static SoundEvent create(String name) {
         ResourceLocation id = new ResourceLocation(Main.MOD_ID, name);
@@ -37,11 +40,12 @@ public interface Sounds {
         return event;
     }
 
-    /** All 11 sound events, matching assets/immersive_aircraft/sounds.json. */
+    /** All 14 sound events, matching assets/immersive_aircraft/sounds.json. */
     static List<SoundEvent> all() {
         return Arrays.asList(
                 ENGINE_START, ENGINE_START_BAMBOO_HOPPER, ENGINE_START_WARSHIP,
                 WARSHIP, PROPELLER, PROPELLER_BAMBOO_HOPPER, PROPELLER_SMALL,
-                PROPELLER_TINY, WOOSH, REPAIR, CANNON);
+                PROPELLER_TINY, WOOSH, REPAIR, CANNON,
+                SHELL_EXPLOSION, SHELL_EXPLOSION_1, SHELL_EXPLOSION_2);
     }
 }
