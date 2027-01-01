@@ -26,6 +26,7 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.MoverType;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.init.Items;
 import net.minecraft.init.SoundEvents;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -980,11 +981,23 @@ public abstract class VehicleEntity extends Entity {
     }
 
     public EnumActionResult interact(EntityPlayer player, EnumHand hand) {
-        if (getHealth() < 1.0f && (player.isSneaking() || !Config.getInstance().requireShiftForRepair)
+        // Iron ingots are the ONLY repair tool: a bare hand, empty hand, or any other
+        // item can never restore health. One ingot restores ironIngotRepairAmount
+        // (default 25% health, 4 ingots for a full repair) and is consumed once per
+        // successful repair; nothing is consumed at full health.
+        ItemStack held = player.getHeldItem(hand);
+        boolean hasIngot = held.getItem() == Items.IRON_INGOT;
+        if (getHealth() < 1.0f && hasIngot
+                && (player.isSneaking() || !Config.getInstance().requireShiftForRepair)
                 && !isPassenger(player)) {
             if (!world.isRemote) {
                 player.addExhaustion(Config.getInstance().repairExhaustion);
-                repair(Config.getInstance().repairSpeed);
+                float amount = MathHelper.clamp(Config.getInstance().ironIngotRepairAmount, 0.01f, 1.0f);
+                repair(Math.min(amount, 1.0f - getHealth()));
+                if (!player.capabilities.isCreativeMode) {
+                    held.shrink(1);
+                    player.inventoryContainer.detectAndSendChanges();
+                }
 
                 ITextComponent component = new TextComponentTranslation("immersive_aircraft.repair",
                         (int) (getHealth() * 100.0f));
@@ -1015,6 +1028,11 @@ public abstract class VehicleEntity extends Entity {
                 }
             }
             return EnumActionResult.SUCCESS;
+        }
+        if (hasIngot) {
+            // Holding repair material on a healthy aircraft must neither waste an ingot
+            // nor accidentally mount the vehicle.
+            return EnumActionResult.PASS;
         }
         if (!isValidDimension()) {
             sendMessage(player, new TextComponentTranslation("immersive_aircraft.invalid_dimension"));

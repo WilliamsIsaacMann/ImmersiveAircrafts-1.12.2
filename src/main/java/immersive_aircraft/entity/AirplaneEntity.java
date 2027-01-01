@@ -3,6 +3,7 @@ package immersive_aircraft.entity;
 import immersive_aircraft.client.AircraftInput;
 import immersive_aircraft.client.KeyBindings;
 import immersive_aircraft.entity.misc.DamagePerformance;
+import immersive_aircraft.entity.misc.DamageWobble;
 import immersive_aircraft.item.upgrade.VehicleStat;
 import immersive_aircraft.util.math.Vector3f;
 import net.minecraft.util.math.MathHelper;
@@ -126,6 +127,10 @@ public abstract class AirplaneEntity extends AircraftEntity {
             double forwardSpeed = Math.max(0.0,
                     new Vec3d(motionX, motionY, motionZ).dotProduct(toVec3d(direction)));
             motionY += DamagePerformance.pullUpLift(getHealth(), forwardSpeed, pullInput);
+        }
+        // Damaged airframes sink harder while airborne; the pilot must pull up to fight back.
+        if (!onGround) {
+            motionY -= DamageWobble.downwardSinkAcceleration(getHealth());
         }
         velocityChanged = true;
     }

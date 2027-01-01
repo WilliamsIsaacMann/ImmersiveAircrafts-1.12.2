@@ -2,6 +2,7 @@ package immersive_aircraft.entity;
 
 import immersive_aircraft.config.Config;
 import immersive_aircraft.entity.misc.DamagePerformance;
+import immersive_aircraft.entity.misc.DamageWobble;
 import immersive_aircraft.entity.misc.Trail;
 import immersive_aircraft.entity.misc.TrailDescriptor;
 import immersive_aircraft.item.upgrade.VehicleStat;
@@ -160,9 +161,11 @@ public abstract class AircraftEntity extends EngineVehicle {
         float damage = 1.0f - MathHelper.clamp(getHealth(), 0.0f, 1.0f);
         if (!onGround && damage > 0.001f) {
             double t = world.getTotalWorldTime() / 20.0d;
-            float pitch = (float) (damage * 1.5d * Math.sin(t * 5.1d + 1.2d));
-            float yaw = (float) (damage * 1.0d * Math.sin(t * 3.7d + 0.6d));
-            float roll = (float) (damage * 3.0d * (Math.sin(t * 7.3d) + 0.35d * Math.sin(t * 11.7d)));
+            // Positive pitch is nose down in 1.12.2: DamageWobble adds a damage-scaled
+            // downward bias so the pilot has to hold pull-up to fight the sinking nose.
+            float pitch = DamageWobble.pitchDegrees(getHealth(), t);
+            float yaw = DamageWobble.yawDegrees(getHealth(), t);
+            float roll = DamageWobble.rollDegrees(getHealth(), t);
             setXRot(rotationPitch + (pitch - lastWobblePitch));
             setYRot(rotationYaw + (yaw - lastWobbleYaw));
             setZRot(getRoll() + (roll - lastWobbleRoll));

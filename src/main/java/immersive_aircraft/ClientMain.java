@@ -337,15 +337,18 @@ public class ClientMain extends ServerMain {
                     && MouseFlight.isEnabled(vehicle)) {
                 event.setPitch(event.getPitch() + MouseFlight.getCameraPitchOffset());
             } else if (!thirdPerson && vehicle.adaptPlayerRotation) {
+                // Upstream RotationalManager.getCamera applies ZP(+vehicle roll), XP(vehicle
+                // pitch), XP(operator pitch), YP(operator yaw + 180). In 1.12.2 Forge's
+                // CameraSetup the camera rotates roll(Z), pitch(X), yaw(Y), so adding the
+                // vehicle's pitch to the player's own look pitch and POSITIVE vehicle roll
+                // makes the first-person camera follow the plane's attitude: the plane stays
+                // level in sight and the player's view moves with the tilt instead of fighting it.
                 if (viewed instanceof EntityPlayer && MouseFlight.isEnabled(vehicle)) {
                     event.setPitch(event.getPitch() + MouseFlight.getCameraPitchOffset());
                 } else {
-                    // Upstream CameraMixin: camera yaw stays the player's look yaw (which follows
-                    // the vehicle via copyEntityData), pitch adds the vehicle's pitch, roll follows
-                    // the vehicle. Do not replace the player's own look pitch/yaw.
                     event.setPitch(event.getPitch() + vehicle.getViewXRot(partialTicks));
-                    event.setRoll(-vehicle.getRoll(partialTicks));
                 }
+                event.setRoll(event.getRoll() + vehicle.getRoll(partialTicks));
             }
         }
 

@@ -82,6 +82,10 @@ public final class Config extends JsonConfig {
     @FloatConfigEntry(0.025f)
     public float repairSpeed;
 
+    /** Health restored per iron ingot used to repair an aircraft (0.25 = 4 ingots for a full repair). */
+    @FloatConfigEntry(0.25f)
+    public float ironIngotRepairAmount;
+
     @FloatConfigEntry(0.5f)
     public float repairExhaustion;
 
