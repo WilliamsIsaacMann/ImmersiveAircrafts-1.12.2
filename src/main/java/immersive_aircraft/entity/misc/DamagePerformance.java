@@ -10,20 +10,21 @@ import net.minecraft.util.math.MathHelper;
  * Health is the upstream normalized {@code 0.0..1.0} vehicle health. Structural
  * tolerances are graded with {@link #DAMAGE_TOLERANCE}: light damage (down to
  * 80% health) leaves enough lift and climb authority to pull the biplane up,
- * while heavier damage progressively degrades speed, lift, climb and control
- * until a wreck at zero health has only 20% of its healthy speed and no lift.</p>
+ * while heavier damage degrades speed only slightly (to 85% of healthy speed at
+ * zero health) but collapses lift, climb and control, slows the propeller and
+ * makes the engine spool up more slowly and stall on failed starts.</p>
  */
 public final class DamagePerformance {
     /** Unboosted cruise and thrust are 10% slower than upstream 1.7.0. */
     public static final float BASE_SPEED_FACTOR = 0.90f;
-    /** At zero health the aircraft retains 20% of its healthy speed. */
-    public static final float MIN_HEALTH_SPEED = 0.20f;
+    /** At zero health the aircraft still retains 85% of its healthy speed. */
+    public static final float MIN_HEALTH_SPEED = 0.85f;
     /** Compensates lift for the 10% calmer cruise so a healthy plane still reaches takeoff lift. */
     public static final float TAKEOFF_LIFT_COMPENSATION = 1.0f / 0.85f;
     /** Health at or above this value keeps full structural performance (mild-damage tolerance). */
     public static final float DAMAGE_TOLERANCE = 0.80f;
-    /** Yaw/pitch/roll authority at zero health. */
-    public static final float MIN_HEALTH_CONTROL = 0.20f;
+    /** Yaw/pitch/roll authority at zero health: still wobbly, but controllable. */
+    public static final float MIN_HEALTH_CONTROL = 0.45f;
     /** Upstream airplane gravity coefficient; pull-up lift is always capped below this. */
     public static final double GRAVITY = 0.04d;
     /** At zero forward speed, a full pull-up supplies up to 35% of gravity as upward lift. */
@@ -49,9 +50,25 @@ public final class DamagePerformance {
         return MathHelper.clamp(health(currentHealth) / DAMAGE_TOLERANCE, 0.0f, 1.0f);
     }
 
-    /** Health-only speed scale, 1.0 at full (or mildly damaged) health down to 0.20 at zero health. */
+    /** Health-only speed scale, 1.0 at full (or mildly damaged) health down to 0.85 at zero health. */
     public static float healthSpeed(float currentHealth) {
         return MIN_HEALTH_SPEED + (1.0f - MIN_HEALTH_SPEED) * integrity(currentHealth);
+    }
+
+    /**
+     * Engine spool-up slowdown from damage: 1x until mild-damage tolerance, rising to
+     * 4x at zero health. Multiplying {@code enginePower.setSteps(...)} by this value
+     * makes the propeller take longer to reach full power as the airframe breaks down.
+     */
+    public static float startupDelayFactor(float currentHealth) {
+        return 1.0f + 3.0f * (1.0f - integrity(currentHealth));
+    }
+
+    /**
+     * Visible propeller animation speed factor: 1x healthy, down to 0.55x at zero health.
+     */
+    public static float propellerFactor(float currentHealth) {
+        return 0.55f + 0.45f * integrity(currentHealth);
     }
 
     /** Engine thrust and top speed scale, including the 10% calmer baseline. */
@@ -75,7 +92,7 @@ public final class DamagePerformance {
         return TAKEOFF_LIFT_COMPENSATION * integrity(currentHealth);
     }
 
-    /** Steering and roll authority scale, down to 20% at zero health. */
+    /** Steering and roll authority scale, down to 45% at zero health. */
     public static float controlFactor(float currentHealth) {
         return MIN_HEALTH_CONTROL + (1.0f - MIN_HEALTH_CONTROL) * integrity(currentHealth);
     }

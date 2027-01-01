@@ -7,6 +7,8 @@ import immersive_aircraft.cobalt.registration.CobaltFuelRegistry;
 import immersive_aircraft.config.Config;
 import immersive_aircraft.entity.inventory.VehicleInventoryDescription;
 import immersive_aircraft.entity.inventory.slots.SlotDescription;
+import immersive_aircraft.entity.misc.DamagePerformance;
+import immersive_aircraft.entity.misc.EngineStartLogic;
 import immersive_aircraft.item.upgrade.VehicleStat;
 import immersive_aircraft.network.c2s.EnginePowerMessage;
 import immersive_aircraft.resources.bbmodel.BBAnimationVariables;
@@ -28,6 +30,8 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.text.TextComponentTranslation;
 import net.minecraft.world.World;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 import java.util.EnumMap;
 import java.util.List;
@@ -36,6 +40,8 @@ import java.util.List;
  * Simulated engine behavior, ported from upstream EngineVehicle.
  */
 public abstract class EngineVehicle extends InventoryVehicleEntity {
+    private static final Logger LOGGER = LogManager.getLogger("immersive_aircraft");
+
     protected static final DataParameter<Float> ENGINE = EntityDataManager.createKey(EngineVehicle.class, DataSerializers.FLOAT);
     private static final DataParameter<Float> UTILIZATION = EntityDataManager.createKey(EngineVehicle.class, DataSerializers.FLOAT);
     private static final DataParameter<Boolean> LOW_ON_FUEL = EntityDataManager.createKey(EngineVehicle.class, DataSerializers.BOOLEAN);
@@ -67,6 +73,13 @@ public abstract class EngineVehicle extends InventoryVehicleEntity {
     public static final int LOW_FUEL = 900;
 
     private final int[] fuel;
+
+    /** 1-based count of engine start attempts in the current start cycle (server only). */
+    private int startAttempts;
+    /** Remaining ticks before a failed start cuts the engine (server only). */
+    private int stallCountdown;
+    /** True while a successful start is running (server only). */
+    private boolean engineRunning;
 
     public enum GUI_STYLE {
         NONE,
@@ -123,7 +136,43 @@ public abstract class EngineVehicle extends InventoryVehicleEntity {
     public void tick() {
         super.tick();
 
-        enginePower.setSteps(getEngineReactionSpeed() / getProperties().get(VehicleStat.ACCELERATION));
+        enginePower.setSteps(getEngineReactionSpeed() / getProperties().get(VehicleStat.ACCELERATION)
+                * DamagePerformance.startupDelayFactor(getHealth()));
+
+        if (!world.isRemote) {
+            // Damaged engines can fail to catch: the propeller spins up and the plane flies
+            // briefly, then the engine stalls. The second attempt has a 95% chance and the
+            // third always succeeds; a successful run that is shut off starts a fresh cycle.
+            if (getEngineTarget() > 0.0f && stallCountdown <= 0 && !engineRunning) {
+                startAttempts++;
+                float chance = EngineStartLogic.chanceOfSuccess(startAttempts, getHealth());
+                if (rand.nextFloat() < chance) {
+                    engineRunning = true;
+                    LOGGER.info("[immersive_aircraft] engine start succeeded: attempt={} health={}",
+                            startAttempts, getHealth());
+                } else {
+                    stallCountdown = EngineStartLogic.stallTicks(getHealth());
+                    LOGGER.info("[immersive_aircraft] engine start failed: attempt={} health={} stallIn={}ticks",
+                            startAttempts, getHealth(), stallCountdown);
+                }
+            }
+            if (stallCountdown > 0) {
+                stallCountdown--;
+                if (stallCountdown == 0) {
+                    setEngineTarget(0.0f);
+                    enginePower.reset(0.0f);
+                    engineRunning = false;
+                    LOGGER.info("[immersive_aircraft] engine stalled: attempt={} health={} "
+                                    + "retry allowed (next attempt {} success chance)",
+                            startAttempts, getHealth(),
+                            EngineStartLogic.chanceOfSuccess(startAttempts + 1, getHealth()));
+                }
+            }
+            if (engineRunning && getEngineTarget() <= 0.0f && stallCountdown <= 0) {
+                engineRunning = false;
+                startAttempts = 0;
+            }
+        }
 
         enginePower.update(getEngineTarget() * (isInWater() && !worksUnderWater() ? 0.1f : 1.0f));
 
@@ -222,7 +271,7 @@ public abstract class EngineVehicle extends InventoryVehicleEntity {
     }
 
     public float getPropellerSpeed() {
-        return getEnginePower();
+        return getEnginePower() * DamagePerformance.propellerFactor(getHealth());
     }
 
     public boolean isFuelLow() {

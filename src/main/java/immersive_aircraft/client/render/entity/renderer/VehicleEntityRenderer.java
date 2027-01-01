@@ -42,6 +42,19 @@ public abstract class VehicleEntityRenderer<T extends VehicleEntity> extends Ren
         GlStateManager.rotate(getInterpolatedPitch(entity, partialTicks), 1.0f, 0.0f, 0.0f);
         GlStateManager.rotate(entity.getRoll(partialTicks), 0.0f, 0.0f, 1.0f);
 
+        // Visual-only damage wobble: deterministic smooth roll/pitch/yaw jitter that grows
+        // with structural damage and is exactly zero at full health (no physics desync).
+        float damage = 1.0f - MathHelper.clamp(entity.getHealth(), 0.0f, 1.0f);
+        if (damage > 0.001f) {
+            double t = (entity.world.getTotalWorldTime() + partialTicks) / 20.0;
+            float rollWobble = (float) (damage * 4.5 * (Math.sin(t * 7.3) + 0.35 * Math.sin(t * 11.7)));
+            float pitchWobble = (float) (damage * 2.0 * Math.sin(t * 5.1 + 1.2));
+            float yawWobble = (float) (damage * 1.2 * Math.sin(t * 3.7 + 0.6));
+            GlStateManager.rotate(yawWobble, 0.0f, 1.0f, 0.0f);
+            GlStateManager.rotate(pitchWobble, 1.0f, 0.0f, 0.0f);
+            GlStateManager.rotate(rollWobble, 0.0f, 0.0f, 1.0f);
+        }
+
         renderLocal(entity, yaw, partialTicks);
 
         GlStateManager.popMatrix();
