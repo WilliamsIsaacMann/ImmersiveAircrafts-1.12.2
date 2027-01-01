@@ -119,6 +119,7 @@ jobs:
           tail -40 smoke.log
           echo "=== assertions ==="
           grep -q "BIPLANE_SMOKE_TEST: PASS" smoke.log
+          grep -q "BIPLANE_SMOKE_REPAIR: PASS" smoke.log
           ! grep -q "BIPLANE_SMOKE_TEST: FAIL" smoke.log
           ! grep -q "Mixin apply failed" smoke.log
           # Coremod must actually load and patch EntityPlayer at runtime (production SRG names)

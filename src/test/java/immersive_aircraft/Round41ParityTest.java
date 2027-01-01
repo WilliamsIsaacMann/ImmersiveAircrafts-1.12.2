@@ -71,13 +71,17 @@ public class Round41ParityTest {
                 "camera roll must match upstream RotationalManager ZP(+vehicle roll) so the plane reads level");
         assertFalse(client.contains("-vehicle.getRoll(partialTicks)"),
                 "negated roll would double the plane's roll in the pilot's view");
-        // Upstream reference: camera.rotate(Axis.ZP.rotationDegrees(vehicle.getRoll()));
-        String upstream = "/tmp/ia-ref-121/common/src/main/java/immersive_aircraft/entity/weapon/RotationalManager.java";
-        if (Files.exists(Paths.get(upstream))) {
-            String text = new String(Files.readAllBytes(Paths.get(upstream)), StandardCharsets.UTF_8);
-            assertTrue(text.contains("camera.rotate(Axis.ZP.rotationDegrees(vehicle.getRoll()))"));
-            assertTrue(text.contains("camera.rotate(Axis.XP.rotationDegrees(vehicle.getXRot()))"));
-        }
+        // Checked-in verbatim upstream + Forge patch excerpts, asserted on CI (no /tmp clone).
+        String reference = new String(Files.readAllBytes(Paths.get(
+                "src/test/resources/round41/camera-rotation-order.txt")), StandardCharsets.UTF_8);
+        assertTrue(reference.contains("camera.rotate(Axis.ZP.rotationDegrees(vehicle.getRoll()))"));
+        assertTrue(reference.contains("camera.rotate(Axis.XP.rotationDegrees(vehicle.getXRot()))"));
+        assertTrue(reference.contains("camera.rotate(Axis.XP.rotationDegrees(operator.getXRot()))"));
+        assertTrue(reference.contains("camera.rotate(Axis.YP.rotationDegrees(operator.getYRot() + 180.0f))"));
+        assertTrue(reference.contains("GlStateManager.func_179114_b(event.getRoll(), 0.0F, 0.0F, 1.0F)"));
+        assertTrue(reference.contains("GlStateManager.func_179114_b(event.getPitch(), 1.0F, 0.0F, 0.0F)"));
+        assertTrue(reference.contains("GlStateManager.func_179114_b(event.getYaw(), 0.0F, 1.0F, 0.0F)"));
+        assertTrue(reference.contains("transform.rotate(Axis.XP.rotationDegrees(rotationPitch))"));
     }
 
     @Test

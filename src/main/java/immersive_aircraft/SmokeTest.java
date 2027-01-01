@@ -1,10 +1,19 @@
 package immersive_aircraft;
 
+import com.mojang.authlib.GameProfile;
 import immersive_aircraft.backport.BackportMod;
+import immersive_aircraft.config.Config;
 import immersive_aircraft.data.VehicleDataLoader;
 import immersive_aircraft.entity.misc.VehicleData;
 import immersive_aircraft.entity.BiplaneEntity;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
+import net.minecraft.server.management.PlayerInteractionManager;
+import net.minecraft.util.EnumActionResult;
+import net.minecraft.util.EnumHand;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.text.ITextComponent;
+import net.minecraft.world.WorldServer;
 import net.minecraft.item.crafting.CraftingManager;
 import net.minecraft.item.crafting.FurnaceRecipes;
 import net.minecraft.item.crafting.IRecipe;
@@ -19,6 +28,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import java.lang.ref.WeakReference;
+import java.util.UUID;
 
 /**
  * Test-only in-game probe (enabled with -Dimmersive_aircraft.smokeTest=true).
@@ -30,8 +40,11 @@ public final class SmokeTest {
     private static final Logger LOGGER = LogManager.getLogger();
     private static final int TICKS_TO_OBSERVE = 100;
 
+    private static final int REPAIR_PROBE_TICK = 10;
+
     private WeakReference<BiplaneEntity> biplane;
     private int ticks;
+    private boolean repairVerified;
 
     private SmokeTest() {
     }
@@ -61,6 +74,10 @@ public final class SmokeTest {
                 fail("biplane entity died or was garbage collected at tick " + ticks);
                 return;
             }
+            if (ticks == REPAIR_PROBE_TICK) {
+                verifyIronIngotRepair(server, entity);
+                repairVerified = true;
+            }
             if (ticks >= TICKS_TO_OBSERVE) {
                 VehicleData data = entity.getVehicleData();
                 if (data == null) {
@@ -79,12 +96,13 @@ public final class SmokeTest {
                             + immersive_aircraft.core.ImmersiveAircraftTransformer.patchedClasses() + ")");
                     return;
                 }
-                LOGGER.info("BIPLANE_SMOKE_TEST: PASS ticks={} pos=({},{},{}) data={} recipes={} blocks={} items={} corepatch={}",
+                LOGGER.info("BIPLANE_SMOKE_TEST: PASS ticks={} pos=({},{},{}) data={} recipes={} blocks={} items={} corepatch={} repair={}",
                         ticks, entity.posX, entity.posY, entity.posZ, Entities.BIPLANE,
                         CraftingManager.REGISTRY.getKeys().size(),
                         ForgeRegistries.BLOCKS.getKeys().size(),
                         ForgeRegistries.ITEMS.getKeys().size(),
-                        immersive_aircraft.core.ImmersiveAircraftTransformer.patchedClasses());
+                        immersive_aircraft.core.ImmersiveAircraftTransformer.patchedClasses(),
+                        repairVerified ? "PASS" : "MISSING");
                 server.initiateShutdown();
             }
         } catch (Throwable t) {
@@ -135,6 +153,69 @@ public final class SmokeTest {
         biplane = new WeakReference<>(vehicle);
         LOGGER.info("BIPLANE_SMOKE_TEST: spawned biplane at (8.5, 80.0, 8.5), observing {} ticks",
                 TICKS_TO_OBSERVE);
+    }
+
+    /**
+     * Real server-side probe of round-41 repair rules with an actual EntityPlayerMP:
+     * bare hand / other items never repair, one iron ingot restores ironIngotRepairAmount
+     * and is consumed exactly once, and ingots are untouched at full health.
+     */
+    private void verifyIronIngotRepair(MinecraftServer server, BiplaneEntity vehicle) {
+        WorldServer worldServer = server.getWorld(0);
+        EntityPlayerMP pilot = new EntityPlayerMP(server, worldServer,
+                new GameProfile(UUID.randomUUID(), "SmokePilot"),
+                new PlayerInteractionManager(worldServer)) {
+            @Override
+            public void sendStatusMessage(ITextComponent message, boolean actionBar) {
+                // Headless server: no network connection to send action-bar feedback.
+            }
+        };
+        float amount = MathHelper.clamp(Config.getInstance().ironIngotRepairAmount, 0.01f, 1.0f);
+        float damaged = 0.5f;
+
+        // Bare hand on a damaged plane: sneaking prevents mounting and must not repair.
+        pilot.setSneaking(true);
+        vehicle.setHealth(damaged);
+        pilot.setHeldItem(EnumHand.MAIN_HAND, ItemStack.EMPTY);
+        EnumActionResult bare = vehicle.interact(pilot, EnumHand.MAIN_HAND);
+        if (bare != EnumActionResult.PASS || Math.abs(vehicle.getHealth() - damaged) > 1e-5f) {
+            fail("bare-hand repair probe failed: result=" + bare + " health=" + vehicle.getHealth());
+            return;
+        }
+
+        // Any other item (stick) must also be refused.
+        pilot.setHeldItem(EnumHand.MAIN_HAND, new ItemStack(net.minecraft.init.Items.STICK));
+        EnumActionResult other = vehicle.interact(pilot, EnumHand.MAIN_HAND);
+        if (other != EnumActionResult.PASS || Math.abs(vehicle.getHealth() - damaged) > 1e-5f) {
+            fail("non-ingot repair probe failed: result=" + other + " health=" + vehicle.getHealth());
+            return;
+        }
+
+        // One iron ingot restores a defined amount and is consumed exactly once.
+        pilot.setSneaking(false);
+        ItemStack ingots = new ItemStack(net.minecraft.init.Items.IRON_INGOT, 3);
+        pilot.setHeldItem(EnumHand.MAIN_HAND, ingots);
+        EnumActionResult repaired = vehicle.interact(pilot, EnumHand.MAIN_HAND);
+        float expected = Math.min(damaged + amount, 1.0f);
+        if (repaired != EnumActionResult.SUCCESS || ingots.getCount() != 2
+                || Math.abs(vehicle.getHealth() - expected) > 1e-5f) {
+            fail("iron-ingot repair probe failed: result=" + repaired + " count=" + ingots.getCount()
+                    + " health=" + vehicle.getHealth() + " expected=" + expected);
+            return;
+        }
+
+        // At full health an iron ingot must neither be consumed nor mount the plane.
+        vehicle.setHealth(1.0f);
+        ItemStack full = new ItemStack(net.minecraft.init.Items.IRON_INGOT, 3);
+        pilot.setHeldItem(EnumHand.MAIN_HAND, full);
+        EnumActionResult atFull = vehicle.interact(pilot, EnumHand.MAIN_HAND);
+        if (atFull != EnumActionResult.PASS || full.getCount() != 3) {
+            fail("full-health iron-ingot probe failed: result=" + atFull + " count=" + full.getCount());
+            return;
+        }
+        vehicle.setHealth(1.0f);
+        LOGGER.info("BIPLANE_SMOKE_REPAIR: PASS amount={} damaged={} -> {} count=3->2 fullHealth=PASS",
+                amount, damaged, expected);
     }
 
     private void fail(String reason) {
