@@ -99,5 +99,22 @@
       "immersive_aircraft:repair_5"
     ],
     "category": "player"
+  },
+  "explosion_boom": {
+    "category": "blocks",
+    "sounds": [
+      {
+        "name": "immersive_aircraft:explosion_boom",
+        "stream": false
+      },
+      {
+        "name": "immersive_aircraft:explosion_boom1",
+        "stream": false
+      },
+      {
+        "name": "immersive_aircraft:explosion_boom2",
+        "stream": false
+      }
+    ]
   }
 }
