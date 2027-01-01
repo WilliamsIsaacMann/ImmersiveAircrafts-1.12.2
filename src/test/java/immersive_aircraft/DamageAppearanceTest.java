@@ -15,11 +15,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Guards deterministic real-time pixel/face damage appearance and its client renderer wiring. */
+/** Guards cumulative, reversible, wing-preserving damage appearance and its client wiring. */
 public class DamageAppearanceTest {
     private static final String PNG = "/assets/immersive_aircraft/textures/entity/biplane.png";
     private static final String BBMODEL = "/assets/immersive_aircraft/objects/biplane.bbmodel";
@@ -46,6 +47,10 @@ public class DamageAppearanceTest {
         return image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth());
     }
 
+    private static double luminance(int p) {
+        return 0.2126 * ((p >>> 16) & 0xFF) + 0.7152 * ((p >>> 8) & 0xFF) + 0.0722 * (p & 0xFF);
+    }
+
     private static int countOpaque(int[] pixels) {
         int count = 0;
         for (int p : pixels) {
@@ -63,9 +68,7 @@ public class DamageAppearanceTest {
             for (int x = DamageAppearance.ENGINE_X0; x < DamageAppearance.ENGINE_X1; x++) {
                 int p = pixels[y * size + x];
                 if ((p >>> 24) != 0) {
-                    sum += 0.2126 * ((p >>> 16) & 0xFF)
-                            + 0.7152 * ((p >>> 8) & 0xFF)
-                            + 0.0722 * (p & 0xFF);
+                    sum += luminance(p);
                     count++;
                 }
             }
@@ -74,11 +77,38 @@ public class DamageAppearanceTest {
         return sum / count;
     }
 
+    private static Map<String, Integer> biplaneObjectFaces() throws Exception {
+        Map<String, Integer> objectFaces = new LinkedHashMap<>();
+        try (InputStream in = DamageAppearanceTest.class.getResourceAsStream(BBMODEL)) {
+            assertNotNull(in, "biplane.bbmodel must be on the test classpath");
+            JsonObject model = new JsonParser().parse(new InputStreamReader(in, StandardCharsets.UTF_8))
+                    .getAsJsonObject();
+            JsonArray elements = model.getAsJsonArray("elements");
+            for (JsonElement element : elements) {
+                JsonObject obj = element.getAsJsonObject();
+                JsonElement faces = obj.get("faces");
+                int count = faces == null ? 0
+                        : faces.isJsonObject() ? faces.getAsJsonObject().entrySet().size()
+                        : faces.getAsJsonArray().size();
+                if (count > 0) {
+                    String name = obj.has("name") ? obj.get("name").getAsString() : "unnamed";
+                    objectFaces.merge(name, count, Integer::sum);
+                }
+            }
+        }
+        return objectFaces;
+    }
+
     @Test
     public void stageThresholdsAreMonotonicAndHandleNaN() {
         assertEquals(4, DamageAppearance.STAGE_THRESHOLDS.length);
+        assertEquals(DamageAppearance.STAGE_COUNT, DamageAppearance.MARKS_PER_STAGE.length);
         for (int i = 1; i < DamageAppearance.STAGE_THRESHOLDS.length; i++) {
             assertTrue(DamageAppearance.STAGE_THRESHOLDS[i] < DamageAppearance.STAGE_THRESHOLDS[i - 1]);
+        }
+        for (int i = 1; i < DamageAppearance.MARKS_PER_STAGE.length; i++) {
+            assertTrue(DamageAppearance.MARKS_PER_STAGE[i] >= DamageAppearance.MARKS_PER_STAGE[i - 1],
+                    "damage event counts must be cumulative and monotonic");
         }
         assertEquals(0, DamageAppearance.stageFor(1.0f));
         assertEquals(0, DamageAppearance.stageFor(0.85f));
@@ -106,80 +136,148 @@ public class DamageAppearanceTest {
         assertNotSame(pristine, stage0);
         assertArrayEquals(before, pixels(stage0));
         assertArrayEquals(before, pixels(pristine));
+        assertEquals(0, DamageAppearance.MARKS_PER_STAGE[0]);
+        assertArrayEquals(before, pixels(DamageAppearance.applyDamage(pristine, -5)));
     }
 
     @Test
-    public void stageOneAddsScratchesWhilePreservingTransparency() throws Exception {
+    public void wingsStayPristineAtEveryDamageStage() throws Exception {
         BufferedImage pristine = pristine();
         int[] base = pixels(pristine);
-        int[] stage1 = pixels(DamageAppearance.applyDamage(pristine, 1));
-        int changed = 0;
-        for (int i = 0; i < base.length; i++) {
-            if ((base[i] >>> 24) == 0) {
-                assertEquals(0, stage1[i] >>> 24, "scratches must never make transparent pixels opaque");
-            }
-            if (base[i] != stage1[i]) {
-                changed++;
-            }
-        }
-        assertTrue(changed > 0, "stage 1 must visibly scratch the texture");
-        assertEquals(countOpaque(base), countOpaque(stage1), "stage 1 must not punch holes");
-    }
-
-    @Test
-    public void stageTwoAndFourAddHolesAndDarkenEngineProgressively() throws Exception {
-        BufferedImage pristine = pristine();
-        int[] base = pixels(pristine);
-        int[] stage2 = pixels(DamageAppearance.applyDamage(pristine, 2));
-        int[] stage4 = pixels(DamageAppearance.applyDamage(pristine, 4));
-        int opaqueBase = countOpaque(base);
-        int opaque2 = countOpaque(stage2);
-        int opaque4 = countOpaque(stage4);
-        assertTrue(opaque2 < opaqueBase, "stage 2 must punch missing-panel holes");
-        assertTrue(opaque4 <= opaque2, "stage 4 must not be less damaged than stage 2");
-        assertTrue(opaque4 >= opaqueBase * 0.80f, "at least 80% of painted texture must remain");
-        for (int i = 0; i < base.length; i++) {
-            if ((base[i] >>> 24) == 0) {
-                assertEquals(0, stage2[i] >>> 24);
-                assertEquals(0, stage4[i] >>> 24);
-            }
-        }
-        double baseEngine = averageEngineLuminance(base, pristine.getWidth());
-        double engine2 = averageEngineLuminance(stage2, pristine.getWidth());
-        double engine4 = averageEngineLuminance(stage4, pristine.getWidth());
-        assertTrue(engine2 < baseEngine, "stage 2 must blacken the engine");
-        assertTrue(engine4 < engine2, "stage 4 must blacken the engine further");
-    }
-
-    @Test
-    public void applyDamageIsDeterministic() throws Exception {
-        BufferedImage pristine = pristine();
-        assertArrayEquals(pixels(DamageAppearance.applyDamage(pristine, 3)),
-                pixels(DamageAppearance.applyDamage(pristine, 3)));
-        assertFalse(java.util.Arrays.equals(pixels(DamageAppearance.applyDamage(pristine, 2)),
-                pixels(DamageAppearance.applyDamage(pristine, 3))));
-    }
-
-    @Test
-    public void faceDamageNeverHidesTooManyFacesOrAllFacesOfAnObject() throws Exception {
-        Map<String, Integer> objectFaces = new LinkedHashMap<>();
-        try (InputStream in = DamageAppearanceTest.class.getResourceAsStream(BBMODEL)) {
-            assertNotNull(in, "biplane.bbmodel must be on the test classpath");
-            JsonObject model = new JsonParser().parse(new InputStreamReader(in, StandardCharsets.UTF_8))
-                    .getAsJsonObject();
-            JsonArray elements = model.getAsJsonArray("elements");
-            for (JsonElement element : elements) {
-                JsonObject obj = element.getAsJsonObject();
-                JsonElement faces = obj.get("faces");
-                int count = faces == null ? 0
-                        : faces.isJsonObject() ? faces.getAsJsonObject().entrySet().size()
-                        : faces.getAsJsonArray().size();
-                if (count > 0) {
-                    String name = obj.has("name") ? obj.get("name").getAsString() : "unnamed";
-                    objectFaces.merge(name, count, Integer::sum);
+        int size = pristine.getWidth();
+        int wingCount = 0;
+        for (int y = 0; y < size; y++) {
+            for (int x = DamageAppearance.WING_X0; x < size; x++) {
+                if ((base[y * size + x] >>> 24) != 0) {
+                    wingCount++;
                 }
             }
         }
+        assertTrue(wingCount > 1000, "wing UV region must contain substantial painted area");
+
+        for (int stage = 1; stage < DamageAppearance.STAGE_COUNT; stage++) {
+            int[] damaged = pixels(DamageAppearance.applyDamage(pristine, stage));
+            for (int y = 0; y < size; y++) {
+                for (int x = DamageAppearance.WING_X0; x < size; x++) {
+                    int idx = y * size + x;
+                    assertEquals(base[idx], damaged[idx],
+                            "wing pixel (" + x + "," + y + ") must stay pristine at stage " + stage);
+                }
+            }
+        }
+        // Every canonical anchor and every event's painted footprint is constrained to x < WING_X0.
+        for (DamageAppearance.ScratchAnchor anchor : DamageAppearance.scratchAnchors()) {
+            assertTrue(anchor.x < DamageAppearance.WING_X0, "scratch anchors must stay off the wings");
+        }
+        assertEquals(0, DamageAppearance.ENGINE_X1 - DamageAppearance.WING_X0,
+                "engine darkening rectangle must not cross into the wings");
+    }
+
+    @Test
+    public void damageIsCumulativeMonotonicAndReversibleOnRepair() throws Exception {
+        BufferedImage pristine = pristine();
+        int size = pristine.getWidth();
+        int[] base = pixels(pristine);
+        int nonWingOpaque = 0;
+        for (int y = 0; y < size; y++) {
+            for (int x = 0; x < DamageAppearance.WING_X0; x++) {
+                if ((base[y * size + x] >>> 24) != 0) {
+                    nonWingOpaque++;
+                }
+            }
+        }
+        assertTrue(nonWingOpaque > 0);
+
+        int[][] stages = new int[DamageAppearance.STAGE_COUNT][];
+        for (int s = 0; s < stages.length; s++) {
+            stages[s] = pixels(DamageAppearance.applyDamage(pristine, s));
+        }
+
+        // Deterministic replay: deriving stage 2 again from the pristine PNG (repair from
+        // stage 4 to stage 2) is pixel-identical to the first stage 2 derivation; no new
+        // marks appear and no damage lingers from the higher stage.
+        assertArrayEquals(stages[2], pixels(DamageAppearance.applyDamage(pristine, 2)));
+        assertArrayEquals(stages[0], pixels(DamageAppearance.applyDamage(pristine, 0)));
+
+        double baseEngine = averageEngineLuminance(base, size);
+        int holesAtStage4 = 0;
+        for (int s = 0; s < stages.length; s++) {
+            int[] cur = stages[s];
+            int holes = 0;
+            for (int i = 0; i < base.length; i++) {
+                if ((base[i] >>> 24) == 0) {
+                    assertEquals(0, cur[i] >>> 24, "transparent pixels must never become opaque");
+                } else if ((cur[i] >>> 24) == 0) {
+                    holes++;
+                } else {
+                    assertEquals(base[i] >>> 24, cur[i] >>> 24, "opaque pixels must keep full alpha");
+                    assertTrue(luminance(cur[i]) <= luminance(base[i]) + 1e-9,
+                            "damage must never brighten a pixel");
+                }
+                if (s > 0) {
+                    int[] prev = stages[s - 1];
+                    if ((prev[i] >>> 24) == 0) {
+                        assertEquals(0, cur[i] >>> 24,
+                                "a hole at stage " + (s - 1) + " must remain a hole at stage " + s);
+                    } else if ((cur[i] >>> 24) != 0) {
+                        assertTrue(luminance(cur[i]) <= luminance(prev[i]) + 1e-9,
+                                "luminance must be monotonically non-increasing from stage " + (s - 1) + " to " + s);
+                    }
+                }
+            }
+            assertTrue(holes <= nonWingOpaque * DamageAppearance.MAX_HOLES_FRACTION,
+                    "chips must stay within the 5% budget at stage " + s + ": " + holes);
+            if (s == 4) {
+                holesAtStage4 = holes;
+            }
+        }
+        assertTrue(holesAtStage4 > 0, "stage 4 should punch a few small chips");
+        assertTrue(countOpaque(stages[1]) == countOpaque(base), "stage 1 must not punch holes");
+
+        double engine1 = averageEngineLuminance(stages[1], size);
+        double engine2 = averageEngineLuminance(stages[2], size);
+        double engine4 = averageEngineLuminance(stages[4], size);
+        assertTrue(engine1 < baseEngine, "stage 1 must gently darken the engine");
+        assertTrue(engine2 < engine1 && engine4 < engine2, "engine darkening must increase with stage");
+        assertTrue(engine4 >= baseEngine * 0.55,
+                "engine must not be fully blackened at stage 4 (ratio=" + (engine4 / baseEngine) + ")");
+    }
+
+    @Test
+    public void laterDamageBuildsOnEarlierScratchAnchors() throws Exception {
+        List<DamageAppearance.ScratchAnchor> anchors = DamageAppearance.scratchAnchors();
+        assertEquals(DamageAppearance.SCRATCH_COUNT, anchors.size());
+        int firstScratches = DamageAppearance.MARKS_PER_STAGE[1];
+        assertEquals(anchors.size(), firstScratches, "all anchors are scratched in stage 1");
+        assertEquals(firstScratches, DamageAppearance.MARKS_PER_STAGE[2] - firstScratches,
+                "stage 2 reinforcement count must match the scratch anchors");
+
+        for (int i = 0; i < firstScratches; i++) {
+            assertEquals(DamageAppearance.EVENT_SCRATCH, DamageAppearance.damageEventKind(i));
+            assertEquals(i % anchors.size(), DamageAppearance.damageEventAnchor(i));
+            assertTrue(anchors.get(i).strength <= 0.35f, "initial scratches must be subtle");
+        }
+        for (int i = firstScratches; i < DamageAppearance.damageEvents().size(); i++) {
+            int anchor = DamageAppearance.damageEventAnchor(i);
+            assertEquals(i % anchors.size(), anchor, "every later event reuses an earlier scratch anchor");
+            int kind = DamageAppearance.damageEventKind(i);
+            assertTrue(kind == DamageAppearance.EVENT_REINFORCE
+                    || kind == DamageAppearance.EVENT_SOOT
+                    || kind == DamageAppearance.EVENT_CHIP);
+            DamageAppearance.DamageEvent event = DamageAppearance.damageEvents().get(i);
+            if (kind == DamageAppearance.EVENT_SOOT) {
+                assertTrue(event.radius >= 2 && event.radius <= 5, "soot streaks stay small (2..5 px)");
+                assertTrue(event.strength >= 0.20f && event.strength <= 0.40f);
+            }
+        }
+        assertEquals(DamageAppearance.MARKS_PER_STAGE[DamageAppearance.STAGE_COUNT - 1],
+                DamageAppearance.damageEvents().size(),
+                "canonical event list length must equal the last stage prefix");
+    }
+
+    @Test
+    public void faceDamageIsMonotonicAndNestedAcrossStages() throws Exception {
+        Map<String, Integer> objectFaces = biplaneObjectFaces();
         // Three elements share the name "mesh", so the merged name map has 3 keys (frame, mesh, banner_0).
         assertTrue(objectFaces.size() >= 3);
         int totalFaces = 0;
@@ -188,19 +286,30 @@ public class DamageAppearanceTest {
         }
         assertTrue(totalFaces >= 100);
 
-        for (int stage = 0; stage < 5; stage++) {
+        for (int stage = 0; stage < DamageAppearance.STAGE_COUNT; stage++) {
             int hidden = 0;
             for (Map.Entry<String, Integer> entry : objectFaces.entrySet()) {
                 String name = entry.getKey();
                 int hiddenInObject = 0;
                 for (int face = 0; face < entry.getValue(); face++) {
                     DamageAppearance.FaceDamage d = DamageAppearance.faceDamage(stage, name, face);
-                    assertTrue(d.soot >= 0.0f && d.soot <= 0.60f);
+                    assertTrue(d.soot >= 0.0f && d.soot <= DamageAppearance.MAX_FACE_SOOT);
+                    assertTrue(d.soot <= 0.25f);
                     if (stage < 3) {
                         assertFalse(d.hidden, "no faces hide before stage 3");
                     }
                     if (name.toLowerCase().contains("banner")) {
                         assertFalse(d.hidden, "banner faces must never hide");
+                    }
+                    if (face == 0) {
+                        assertFalse(d.hidden, "face 0 of every object must stay visible");
+                    }
+                    if (stage > 0) {
+                        DamageAppearance.FaceDamage prev = DamageAppearance.faceDamage(stage - 1, name, face);
+                        assertTrue(d.soot >= prev.soot, "face soot must never decrease on repair progression");
+                        if (prev.hidden) {
+                            assertTrue(d.hidden, "hidden faces must stay hidden as damage increases");
+                        }
                     }
                     if (d.hidden) {
                         hidden++;
@@ -210,7 +319,7 @@ public class DamageAppearanceTest {
                 assertTrue(hiddenInObject < entry.getValue(),
                         "object " + name + " must keep at least one visible face at stage " + stage);
             }
-            assertTrue(hidden <= totalFaces * 0.15f,
+            assertTrue(hidden <= totalFaces * 0.08f,
                     "stage " + stage + " hides too many faces: " + hidden + "/" + totalFaces);
         }
         assertTrue(DamageAppearance.faceDamage(4, "mesh", 1).soot
