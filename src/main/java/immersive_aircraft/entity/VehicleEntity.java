@@ -470,8 +470,7 @@ public abstract class VehicleEntity extends Entity {
             setDead();
 
             if (force && canExplodeOnCrash && Config.getInstance().enableCrashExplosion) {
-                world.newExplosion(this, ox, oy, oz, Config.getInstance().crashExplosionRadius,
-                        Config.getInstance().enableCrashFire, Config.getInstance().enableCrashBlockDestruction);
+                immersive_aircraft.cbc.CbcExplosion.detonateCrash(world, this, ox, oy, oz);
             }
 
             if (world.getGameRules().getBoolean("doEntityDrops") && Config.getInstance().enableDropsForNonPlayer) {
