@@ -85,6 +85,12 @@ public class OverlayRenderer {
             net.minecraft.entity.Entity root = client.player.getLowestRidingEntity();
             if (root instanceof VehicleEntity) {
                 INSTANCE.renderAircraftHealth(client, context, (VehicleEntity) root, barHeightOffset);
+                // Forge 1.12.2 GuiIngameForge.renderHealth binds the vanilla Gui.ICONS atlas
+                // BEFORE firing Pre(HEALTH) and never re-binds it afterwards; renderArmor then
+                // reuses whatever texture is still bound. Our aircraft-health blits bind the
+                // mod's 64x64 icons.png, so restore the vanilla 256x256 atlas here or the
+                // player's hearts and armor sample the wrong atlas and turn into black pixels.
+                client.getTextureManager().bindTexture(net.minecraft.client.gui.Gui.ICONS);
             }
         }
     }

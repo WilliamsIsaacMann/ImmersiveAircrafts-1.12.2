@@ -76,6 +76,13 @@ class Round44ParityTest {
                 "aircraft health must not use the vanilla red-heart atlas");
         assertFalse(overlay.contains("HEART_TEX"),
                 "the round-44 vanilla HEART_TEX override must be gone");
+
+        int aircraftHealthDraw = overlay.indexOf("INSTANCE.renderAircraftHealth(");
+        int restoreVanillaAtlas = overlay.indexOf("bindTexture(net.minecraft.client.gui.Gui.ICONS)");
+        assertTrue(restoreVanillaAtlas > aircraftHealthDraw && aircraftHealthDraw >= 0,
+                "after drawing the aircraft health bar with the mod atlas, renderVehicleHealth "
+                + "must re-bind vanilla Gui.ICONS: Forge binds it before Pre(HEALTH) and does "
+                + "not bind it again for the player's hearts/armor, which otherwise sample icons.png");
     }
 
     @Test
