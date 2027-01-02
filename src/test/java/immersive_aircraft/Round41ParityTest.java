@@ -96,8 +96,9 @@ public class Round41ParityTest {
         assertTrue(vehicle.contains("held.shrink(1)"), "a successful repair consumes exactly one ingot");
         assertTrue(vehicle.contains("!player.capabilities.isCreativeMode"),
                 "creative mode must not consume ingots");
-        assertTrue(vehicle.contains("if (hasIngot) {\n            // Holding repair material on a healthy aircraft"),
-                "holding iron ingots on a healthy plane must neither consume nor mount");
+        assertFalse(vehicle.contains("if (hasIngot) {"),
+                "round 48: holding iron ingots on a healthy plane must fall through to normal "
+                        + "mounting instead of returning PASS (right-click re-sit after dismount)");
         assertFalse(vehicle.contains("repair(Config.getInstance().repairSpeed)"),
                 "bare-hand / free repair must be removed");
 
