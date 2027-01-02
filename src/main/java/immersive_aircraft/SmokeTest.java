@@ -236,6 +236,14 @@ public final class SmokeTest {
             public void sendStatusMessage(ITextComponent message, boolean actionBar) {
                 // Headless server: no network connection to send action-bar feedback.
             }
+
+            @Override
+            public void setPositionAndUpdate(double x, double y, double z) {
+                // Headless server: EntityPlayerMP.setPositionAndUpdate calls
+                // connection.setPlayerLocation without a null guard. Vanilla dismount and the
+                // mod's dismount command use it to move the rider out of the seat.
+                this.setPosition(x, y, z);
+            }
         };
         float amount = MathHelper.clamp(Config.getInstance().ironIngotRepairAmount, 0.01f, 1.0f);
         float damaged = 0.5f;
