@@ -16,13 +16,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <ol>
  *   <li><b>Hearts were black strips instead of the player's hearts while in the plane.</b>
- *       The port cancelled Forge's {@code RenderGameOverlayEvent.Pre(HEALTH)} and drew the
- *       aircraft health bar at row 39 from the mod's upstream {@code icons.png} (a 64x64
- *       grayscale/black heart atlas with no empty-heart container). That hid the player's own
- *       red vanilla hearts and put black sprites on top of the hunger bar. Upstream draws the
- *       vehicle-health row in addition to the player's hearts; the port now leaves HEALTH
- *       uncancelled and draws red vanilla heart sprites ({@code Gui.ICONS}: container 16,0,
- *       full 52,0, half 61,0 at 256x256) on row 49 above the hunger bar.</li>
+ *       The port cancelled Forge's {@code RenderGameOverlayEvent.Pre(HEALTH)}, which hid the
+ *       player's own red vanilla hearts. The fix keeps HEALTH uncancelled so the player's
+ *       hearts stay visible on the left, and draws the aircraft health bar on the right side
+ *       of the SAME row 39 from the mod's own 64x64 {@code textures/gui/icons.png} (upstream
+ *       coordinates: container 52,9, full 0,0, half 10,0). Row 39 is the 1.12.2 mount-health
+ *       row while riding: Forge hides hunger while riding, so the right half of that row is
+ *       free (row 49 would stack a second, unnecessary row of hearts above it).</li>
  *   <li><b>The plane flashed when new chunks generated/loaded.</b> Two causes:
  *       (a) {@code BBModelRenderer.smoothLight} sampled a trilinear cube without checking
  *       {@code World.isBlockLoaded}; 1.12.2 returns the EnumSkyBlock default for unloaded
@@ -47,7 +47,7 @@ class Round44ParityTest {
     }
 
     @Test
-    void healthOverlayKeepsPlayerHeartsAndUsesRedVanillaSprites() throws IOException {
+    void healthOverlayKeepsPlayerHeartsAndUsesOwnIconsTextureOnRow39() throws IOException {
         String press = source("ClientMain.java");
         int health = press.indexOf("ElementType.HEALTH");
         assertTrue(health >= 0, "ClientMain must still hook RenderGameOverlayEvent HEALTH");
@@ -58,20 +58,24 @@ class Round44ParityTest {
         }
         assertFalse(branch.contains("setCanceled(true)"),
                 "HEALTH must not be cancelled: the player's own red hearts must stay visible");
-        assertTrue(branch.contains("renderVehicleHealth(canvas, 49)"),
-                "aircraft health must be drawn on row 49, above the hunger bar (row 39)");
+        assertTrue(branch.contains("renderVehicleHealth(canvas, 39)"),
+                "aircraft health must share the health row 39 (right side; hunger is hidden while riding)");
+        assertFalse(branch.contains("renderVehicleHealth(canvas, 49)"),
+                "row 49 would stack a second row of hearts above the health row");
 
         String overlay = source("client/OverlayRenderer.java");
-        assertTrue(overlay.contains("net.minecraft.client.gui.Gui.ICONS"),
-                "aircraft health must use the vanilla 1.12.2 GUI icons atlas (red hearts)");
-        assertTrue(overlay.contains("blit(HEART_TEX, x, y, 16, 0, 9, 9, 256, 256)"),
-                "empty heart container sprite is at (16,0) in vanilla Gui.ICONS");
-        assertTrue(overlay.contains("blit(HEART_TEX, x, y, 52, 0, 9, 9, 256, 256)"),
-                "full red heart sprite is at (52,0) in vanilla Gui.ICONS");
-        assertTrue(overlay.contains("blit(HEART_TEX, x, y, 61, 0, 9, 9, 256, 256)"),
-                "half red heart sprite is at (61,0) in vanilla Gui.ICONS");
-        assertFalse(overlay.contains("textures/gui/icons.png"),
-                "the upstream grayscale icons.png atlas must not render the health bar");
+        assertTrue(overlay.contains("ICONS_TEX = immersive_aircraft.Main.locate(\"textures/gui/icons.png\")"),
+                "aircraft health must use the mod's own 64x64 textures/gui/icons.png atlas");
+        assertTrue(overlay.contains("blit(ICONS_TEX, x, y, u, 9, 9, 9, 64, 64)"),
+                "empty container sprite is at u=52, v=9 in the mod icons.png (64x64)");
+        assertTrue(overlay.contains("blit(ICONS_TEX, x, y, 0, 0, 9, 9, 64, 64)"),
+                "full aircraft heart sprite is at (0,0) in the mod icons.png (64x64)");
+        assertTrue(overlay.contains("blit(ICONS_TEX, x, y, 10, 0, 9, 9, 64, 64)"),
+                "half aircraft heart sprite is at (10,0) in the mod icons.png (64x64)");
+        assertFalse(overlay.contains("Gui.ICONS"),
+                "aircraft health must not use the vanilla red-heart atlas");
+        assertFalse(overlay.contains("HEART_TEX"),
+                "the round-44 vanilla HEART_TEX override must be gone");
     }
 
     @Test

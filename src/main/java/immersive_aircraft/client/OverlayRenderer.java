@@ -30,8 +30,8 @@ public class OverlayRenderer {
 
     private static final ResourceLocation ENGINE_TEX = immersive_aircraft.Main.locate("textures/gui/engine.png");
     private static final ResourceLocation POWER_TEX = immersive_aircraft.Main.locate("textures/gui/power.png");
-    /** Vanilla 1.12.2 heart atlas (256x256): container (16,0), full heart (52,0), half heart (61,0). */
-    private static final ResourceLocation HEART_TEX = net.minecraft.client.gui.Gui.ICONS;
+    /** Upstream 64x64 vehicle-health atlas: container (52,9), full heart (0,0), half heart (10,0). */
+    private static final ResourceLocation ICONS_TEX = immersive_aircraft.Main.locate("textures/gui/icons.png");
 
     private static final Indicator[] INDICATORS = {
             SpeedIndicator.INSTANCE, AltIndicator.INSTANCE, AzimuthIndicator.INSTANCE,
@@ -106,23 +106,25 @@ public class OverlayRenderer {
         int maxHearts = 10;
         int health = (int) Math.ceil(vehicle.getHealth() * maxHearts * 2);
 
-        // Aircraft health is a second, separate heart row (like vanilla's mount-health row):
-        // red player-style hearts from the vanilla 1.12.2 GUI icons atlas, positioned above the
-        // hunger bar by passing barHeightOffset 49 from ClientMain. The mod's upstream 64x64
-        // icons.png only contains grayscale/black sprites with no empty container, which rendered
-        // as "black strips" instead of normal hearts in the 1.12.2 HUD.
+        // Upstream vehicle health uses the mod's own 64x64 textures/gui/icons.png, right-aligned
+        // on the health row. ClientMain passes barHeightOffset 39: in 1.12.2 Forge hides hunger
+        // while riding, so the right side of row 39 is free - that is exactly where vanilla 1.12.2
+        // draws mount health while riding (height - right_height with right_height still 39).
+        // The player's own red hearts stay on the left of the same row because HEALTH is not
+        // cancelled, so there is only ONE health row (red left, aircraft icons right).
         int y = screenHeight - barHeightOffset - Config.getInstance().healthBarRow * 10;
         int ox = screenWidth / 2 + 91;
         for (int i = 0; i < maxHearts; i++) {
+            int u = 52;
             int x = ox - i * 8 - 9;
-            context.blit(HEART_TEX, x, y, 16, 0, 9, 9, 256, 256);
+            context.blit(ICONS_TEX, x, y, u, 9, 9, 9, 64, 64);
             if (i * 2 + 1 < health) {
-                context.blit(HEART_TEX, x, y, 52, 0, 9, 9, 256, 256);
+                context.blit(ICONS_TEX, x, y, 0, 0, 9, 9, 64, 64);
             }
             if (i * 2 + 1 != health) {
                 continue;
             }
-            context.blit(HEART_TEX, x, y, 61, 0, 9, 9, 256, 256);
+            context.blit(ICONS_TEX, x, y, 10, 0, 9, 9, 64, 64);
         }
     }
 

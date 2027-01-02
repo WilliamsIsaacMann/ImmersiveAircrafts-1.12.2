@@ -424,13 +424,14 @@ public class ClientMain extends ServerMain {
                 return;
             }
             if (client.player != null && client.player.getLowestRidingEntity() instanceof VehicleEntity) {
-                // Upstream draws the vehicle health bar IN ADDITION to the player's own hearts
-                // (modern Minecraft's mount-health row). Do NOT cancel HEALTH: cancelling it hid
-                // the player's red hearts completely, leaving only the grayscale aircraft hearts.
-                // Row 49 places the aircraft hearts one row above the hunger bar (row 39).
+                // Upstream draws the vehicle health bar IN ADDITION to the player's own hearts.
+                // Do NOT cancel HEALTH: cancelling it hid the player's red hearts completely.
+                // Row 39 is the 1.12.2 mount-health row while riding: Forge hides the hunger bar
+                // while riding, so the right side of the health row is free for the aircraft's own
+                // icons.png bar (red player hearts on the left, aircraft health on the right).
                 HudCanvas canvas = new HudCanvas(client, event.getResolution().getScaledWidth(),
                         event.getResolution().getScaledHeight());
-                OverlayRenderer.renderVehicleHealth(canvas, 49);
+                OverlayRenderer.renderVehicleHealth(canvas, 39);
             }
         }
 
