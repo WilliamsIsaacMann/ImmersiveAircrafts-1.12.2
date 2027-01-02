@@ -424,10 +424,13 @@ public class ClientMain extends ServerMain {
                 return;
             }
             if (client.player != null && client.player.getLowestRidingEntity() instanceof VehicleEntity) {
-                event.setCanceled(true);
+                // Upstream draws the vehicle health bar IN ADDITION to the player's own hearts
+                // (modern Minecraft's mount-health row). Do NOT cancel HEALTH: cancelling it hid
+                // the player's red hearts completely, leaving only the grayscale aircraft hearts.
+                // Row 49 places the aircraft hearts one row above the hunger bar (row 39).
                 HudCanvas canvas = new HudCanvas(client, event.getResolution().getScaledWidth(),
                         event.getResolution().getScaledHeight());
-                OverlayRenderer.renderVehicleHealth(canvas, 39);
+                OverlayRenderer.renderVehicleHealth(canvas, 49);
             }
         }
 

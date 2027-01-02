@@ -30,7 +30,8 @@ public class OverlayRenderer {
 
     private static final ResourceLocation ENGINE_TEX = immersive_aircraft.Main.locate("textures/gui/engine.png");
     private static final ResourceLocation POWER_TEX = immersive_aircraft.Main.locate("textures/gui/power.png");
-    private static final ResourceLocation ICONS_TEX = immersive_aircraft.Main.locate("textures/gui/icons.png");
+    /** Vanilla 1.12.2 heart atlas (256x256): container (16,0), full heart (52,0), half heart (61,0). */
+    private static final ResourceLocation HEART_TEX = net.minecraft.client.gui.Gui.ICONS;
 
     private static final Indicator[] INDICATORS = {
             SpeedIndicator.INSTANCE, AltIndicator.INSTANCE, AzimuthIndicator.INSTANCE,
@@ -105,19 +106,23 @@ public class OverlayRenderer {
         int maxHearts = 10;
         int health = (int) Math.ceil(vehicle.getHealth() * maxHearts * 2);
 
+        // Aircraft health is a second, separate heart row (like vanilla's mount-health row):
+        // red player-style hearts from the vanilla 1.12.2 GUI icons atlas, positioned above the
+        // hunger bar by passing barHeightOffset 49 from ClientMain. The mod's upstream 64x64
+        // icons.png only contains grayscale/black sprites with no empty container, which rendered
+        // as "black strips" instead of normal hearts in the 1.12.2 HUD.
         int y = screenHeight - barHeightOffset - Config.getInstance().healthBarRow * 10;
         int ox = screenWidth / 2 + 91;
         for (int i = 0; i < maxHearts; i++) {
-            int u = 52;
             int x = ox - i * 8 - 9;
-            context.blit(ICONS_TEX, x, y, u, 9, 9, 9, 64, 64);
+            context.blit(HEART_TEX, x, y, 16, 0, 9, 9, 256, 256);
             if (i * 2 + 1 < health) {
-                context.blit(ICONS_TEX, x, y, 0, 0, 9, 9, 64, 64);
+                context.blit(HEART_TEX, x, y, 52, 0, 9, 9, 256, 256);
             }
             if (i * 2 + 1 != health) {
                 continue;
             }
-            context.blit(ICONS_TEX, x, y, 10, 0, 9, 9, 64, 64);
+            context.blit(HEART_TEX, x, y, 61, 0, 9, 9, 256, 256);
         }
     }
 

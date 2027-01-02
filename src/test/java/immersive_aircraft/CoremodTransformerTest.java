@@ -40,6 +40,12 @@ class CoremodTransformerTest {
     private static final String DISMOUNT_DESC = "(Lnet/minecraft/entity/player/EntityPlayer;)Z";
     private static final String CROUCH_HOOK = "hidesSneakWhileRiding";
     private static final String CROUCH_DESC = "(Ljava/lang/Object;)Z";
+    private static final String VEHICLE_ENTITY_HOOK = "isVehicleEntity";
+    private static final String VEHICLE_ENTITY_DESC = "(Lnet/minecraft/entity/Entity;)Z";
+    private static final String VEHICLE_MOVE_HOOK = "handleTrustedVehicleMove";
+    private static final String VEHICLE_MOVE_DESC = "(Lnet/minecraft/network/NetHandlerPlayServer;"
+            + "Lnet/minecraft/network/play/client/CPacketVehicleMove;Lnet/minecraft/entity/Entity;)V";
+    private static final String VEHICLE_MOVE_PACKET_DESC = "(Lnet/minecraft/network/play/client/CPacketVehicleMove;)V";
 
     private final ImmersiveAircraftTransformer transformer = new ImmersiveAircraftTransformer();
 
@@ -137,6 +143,62 @@ class CoremodTransformerTest {
         MethodNode againMethod = find(parse(again), name, "()Z");
         assertEquals(1, countCalls(againMethod, HOOKS, CROUCH_HOOK, CROUCH_DESC),
                 "second transform must not duplicate the prefix");
+    }
+
+    // --------------------------------------- NetHandlerPlayServer.processVehicleMove
+
+    @Test
+    void netHandlerPlayServerVehicleMovePatchedWithMcpNames() throws Exception {
+        byte[] out = transformer.transform("net.minecraft.network.NetHandlerPlayServer",
+                "net.minecraft.network.NetHandlerPlayServer",
+                fakeNetHandlerPlayServer("processVehicleMove", "lowestRiddenEnt"));
+        assertNetHandlerPlayServerPatched(out, "processVehicleMove");
+        assertTrue(ImmersiveAircraftTransformer.wasPatched("net.minecraft.network.NetHandlerPlayServer"));
+    }
+
+    @Test
+    void netHandlerPlayServerVehicleMovePatchedWithSrgNames() throws Exception {
+        byte[] out = transformer.transform("net.minecraft.network.NetHandlerPlayServer",
+                "net.minecraft.network.NetHandlerPlayServer",
+                fakeNetHandlerPlayServer("func_184338_a", "field_184355_r"));
+        assertNetHandlerPlayServerPatched(out, "func_184338_a");
+    }
+
+    private void assertNetHandlerPlayServerPatched(byte[] out, String methodName) throws Exception {
+        ClassNode cn = parse(out);
+        MethodNode mn = find(cn, methodName, VEHICLE_MOVE_PACKET_DESC);
+        assertNotNull(mn, "processVehicleMove must keep its original (MCP or SRG) name");
+        assertEquals(1, countCalls(mn, HOOKS, VEHICLE_MOVE_HOOK, VEHICLE_MOVE_DESC),
+                "player-piloted vehicles must be routed through handleTrustedVehicleMove");
+        assertEquals(1, countCalls(mn, HOOKS, VEHICLE_ENTITY_HOOK, VEHICLE_ENTITY_DESC),
+                "the trusted-move hook must be gated on our VehicleEntity hierarchy");
+        // The hook block ends with RETURN so the vanilla anti-cheat path is skipped only for vehicles.
+        assertTrue(countReturns(mn, Opcodes.RETURN) >= 2, "vehicle fast path returns before vanilla anti-cheat");
+        boolean sawFullFrame = false;
+        for (AbstractInsnNode node = mn.instructions.getFirst(); node != null; node = node.getNext()) {
+            if (node instanceof FrameNode && ((FrameNode) node).type == Opcodes.F_FULL
+                    && ((FrameNode) node).numLocal == 3) {
+                sawFullFrame = true;
+            }
+        }
+        assertTrue(sawFullFrame, "the injected branch target needs a full frame with [this, packet, entity]");
+        verify(cn, mn);
+        // Idempotent: a second transform must not duplicate the injected block.
+        byte[] again = transformer.transform("net.minecraft.network.NetHandlerPlayServer",
+                "net.minecraft.network.NetHandlerPlayServer", out);
+        MethodNode againMethod = find(parse(again), methodName, VEHICLE_MOVE_PACKET_DESC);
+        assertEquals(1, countCalls(againMethod, HOOKS, VEHICLE_MOVE_HOOK, VEHICLE_MOVE_DESC));
+    }
+
+    @Test
+    void patchesRealMinecraftNetHandlerPlayServer() throws Exception {
+        String cls = "net.minecraft.network.NetHandlerPlayServer";
+        ClassNode cn = parse(transformer.transform(cls, cls, read(cls)));
+        MethodNode mn = find(cn, "processVehicleMove", VEHICLE_MOVE_PACKET_DESC);
+        assertNotNull(mn, "real NetHandlerPlayServer.processVehicleMove must exist");
+        assertEquals(1, countCalls(mn, HOOKS, VEHICLE_MOVE_HOOK, VEHICLE_MOVE_DESC),
+                "real processVehicleMove must call " + VEHICLE_MOVE_HOOK + " exactly once");
+        verify(cn, mn);
     }
 
     // ------------------------------------------------------- real 1.12.2 classes
@@ -242,6 +304,62 @@ class CoremodTransformerTest {
         mv.visitInsn(Opcodes.ICONST_0);
         mv.visitLabel(end);
         mv.visitInsn(Opcodes.IRETURN);
+        mv.visitMaxs(0, 0);
+        mv.visitEnd();
+        cw.visitEnd();
+        return cw.toByteArray();
+    }
+
+    private static byte[] fakeNetHandlerPlayServer(String methodName, String lowestRiddenField) {
+        ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        cw.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC, "net/minecraft/network/NetHandlerPlayServer",
+                null, "java/lang/Object", null);
+        cw.visitField(Opcodes.ACC_PUBLIC, "player", "Lnet/minecraft/entity/player/EntityPlayerMP;", null, null).visitEnd();
+        cw.visitField(Opcodes.ACC_PRIVATE, lowestRiddenField, "Lnet/minecraft/entity/Entity;", null, null).visitEnd();
+        ctor(cw);
+
+        // Mirrors the three pilot/lowest-vehicle guards in 1.12.2 processVehicleMove:
+        //   Entity entity = this.player.getLowestRidingEntity();
+        //   if (entity != this.player && entity.getControllingPassenger() == this.player
+        //           && entity == this.lowestRiddenEnt) { ... }
+        MethodVisitor mv = cw.visitMethod(Opcodes.ACC_PUBLIC, methodName, VEHICLE_MOVE_PACKET_DESC, null, null);
+        mv.visitCode();
+        Label end = new Label();
+        mv.visitVarInsn(Opcodes.ALOAD, 0);
+        mv.visitFieldInsn(Opcodes.GETFIELD, "net/minecraft/network/NetHandlerPlayServer",
+                "player", "Lnet/minecraft/entity/player/EntityPlayerMP;");
+        mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "net/minecraft/entity/player/EntityPlayerMP",
+                "getLowestRidingEntity", "()Lnet/minecraft/entity/Entity;", false);
+        mv.visitVarInsn(Opcodes.ASTORE, 2);
+        mv.visitVarInsn(Opcodes.ALOAD, 2);
+        mv.visitVarInsn(Opcodes.ALOAD, 0);
+        mv.visitFieldInsn(Opcodes.GETFIELD, "net/minecraft/network/NetHandlerPlayServer",
+                "player", "Lnet/minecraft/entity/player/EntityPlayerMP;");
+        mv.visitJumpInsn(Opcodes.IF_ACMPEQ, end);
+        mv.visitVarInsn(Opcodes.ALOAD, 2);
+        mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "net/minecraft/entity/Entity",
+                "getControllingPassenger", "()Lnet/minecraft/entity/Entity;", false);
+        mv.visitVarInsn(Opcodes.ALOAD, 0);
+        mv.visitFieldInsn(Opcodes.GETFIELD, "net/minecraft/network/NetHandlerPlayServer",
+                "player", "Lnet/minecraft/entity/player/EntityPlayerMP;");
+        mv.visitJumpInsn(Opcodes.IF_ACMPNE, end);
+        mv.visitVarInsn(Opcodes.ALOAD, 2);
+        mv.visitVarInsn(Opcodes.ALOAD, 0);
+        mv.visitFieldInsn(Opcodes.GETFIELD, "net/minecraft/network/NetHandlerPlayServer",
+                lowestRiddenField, "Lnet/minecraft/entity/Entity;");
+        mv.visitJumpInsn(Opcodes.IF_ACMPNE, end);
+        mv.visitVarInsn(Opcodes.ALOAD, 0);
+        mv.visitFieldInsn(Opcodes.GETFIELD, "net/minecraft/network/NetHandlerPlayServer",
+                "player", "Lnet/minecraft/entity/player/EntityPlayerMP;");
+        mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "net/minecraft/entity/player/EntityPlayerMP",
+                "getServerWorld", "()Lnet/minecraft/world/WorldServer;", false);
+        mv.visitInsn(Opcodes.POP);
+        mv.visitLabel(end);
+        mv.visitFrame(Opcodes.F_FULL, 3, new Object[]{
+                "net/minecraft/network/NetHandlerPlayServer",
+                "net/minecraft/network/play/client/CPacketVehicleMove",
+                "net/minecraft/entity/Entity"}, 0, new Object[0]);
+        mv.visitInsn(Opcodes.RETURN);
         mv.visitMaxs(0, 0);
         mv.visitEnd();
         cw.visitEnd();

@@ -65,6 +65,13 @@ public class BBModelRenderer {
      * {@code (sky << 20) | (block << 4)}. Samples at the entity's eye height (as vanilla
      * {@code Entity.getBrightnessForRender} does) plus the center and two blocks above so
      * the model darkens in shadows/night and brightens near nearby light sources.
+     *
+     * <p>Only positions inside loaded chunks are sampled. 1.12.2's
+     * {@code World.getLightFor} returns the {@code EnumSkyBlock} default for unloaded chunks
+     * (SKY = 15, BLOCK = 0). Including an unloaded trilinear corner therefore snapped the
+     * aircraft to full brightness (or lost its torch light) for a frame while flying across a
+     * chunk border whose neighbour was still generating/loading, making the plane flash.
+     * Unloaded corners are skipped and the remaining weights renormalized.</p>
      */
     public static int lightFor(VehicleEntity entity) {
         if (entity == null || entity.world == null) {
@@ -75,11 +82,33 @@ public class BBModelRenderer {
         int eye = smoothLight(entity, entity.posX, entity.posY + entity.getEyeHeight(), entity.posZ);
         int center = smoothLight(entity, entity.posX, entity.posY, entity.posZ);
         int above = smoothLight(entity, entity.posX, entity.posY + entity.getEyeHeight() + 2.0, entity.posZ);
-        int sky = Math.max(Math.max((eye >>> 20) & 0xF, (center >>> 20) & 0xF), (above >>> 20) & 0xF);
-        int block = Math.max(Math.max((eye >>> 4) & 0xF, (center >>> 4) & 0xF), (above >>> 4) & 0xF);
+        int sky = 0;
+        int block = 0;
+        boolean valid = false;
+        if (eye >= 0) {
+            sky = Math.max(sky, (eye >>> 20) & 0xF);
+            block = Math.max(block, (eye >>> 4) & 0xF);
+            valid = true;
+        }
+        if (center >= 0) {
+            sky = Math.max(sky, (center >>> 20) & 0xF);
+            block = Math.max(block, (center >>> 4) & 0xF);
+            valid = true;
+        }
+        if (above >= 0) {
+            sky = Math.max(sky, (above >>> 20) & 0xF);
+            block = Math.max(block, (above >>> 4) & 0xF);
+            valid = true;
+        }
+        if (!valid) {
+            // The entity itself is always in a loaded chunk while rendered; if every sample was
+            // somehow unloaded keep the model neutral instead of using the unloaded sky default.
+            return 0;
+        }
         return (sky << 20) | (block << 4);
     }
 
+    /** Returns packed light, or -1 when no corner of the sample cube is inside a loaded chunk. */
     private static int smoothLight(VehicleEntity entity, double x, double y, double z) {
         int x0 = net.minecraft.util.math.MathHelper.floor(x);
         int y0 = net.minecraft.util.math.MathHelper.floor(y);
@@ -89,20 +118,33 @@ public class BBModelRenderer {
         float fz = (float) (z - z0);
         float sky = 0.0f;
         float block = 0.0f;
+        float totalWeight = 0.0f;
         for (int dx = 0; dx <= 1; dx++) {
             float wx = dx == 0 ? 1.0f - fx : fx;
             for (int dy = 0; dy <= 1; dy++) {
                 float wy = dy == 0 ? 1.0f - fy : fy;
                 for (int dz = 0; dz <= 1; dz++) {
                     float w = wx * wy * (dz == 0 ? 1.0f - fz : fz);
-                    int packed = entity.world.getCombinedLight(
-                            new BlockPos(x0 + dx, y0 + dy, z0 + dz), 0);
+                    if (w <= 0.0f) {
+                        continue;
+                    }
+                    BlockPos pos = new BlockPos(x0 + dx, y0 + dy, z0 + dz);
+                    if (!entity.world.isBlockLoaded(pos)) {
+                        continue;
+                    }
+                    int packed = entity.world.getCombinedLight(pos, 0);
                     sky += ((packed >>> 20) & 0xF) * w;
                     block += ((packed >>> 4) & 0xF) * w;
+                    totalWeight += w;
                 }
             }
         }
-        return (Math.round(sky) << 20) | (Math.round(block) << 4);
+        if (totalWeight <= 0.0f) {
+            return -1;
+        }
+        int skyLevel = Math.min(15, Math.max(0, Math.round(sky / totalWeight)));
+        int blockLevel = Math.min(15, Math.max(0, Math.round(block / totalWeight)));
+        return (skyLevel << 20) | (blockLevel << 4);
     }
 
     @FunctionalInterface

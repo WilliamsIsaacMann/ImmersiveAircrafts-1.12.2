@@ -144,6 +144,24 @@ public final class SmokeTest {
                         DamageWobble.MAX_DOWNWARD_SINK_FRACTION,
                         DamagePerformance.airborneLiftFactor(0.0f),
                         DamageAppearance.MAX_WING_HOLES_FRACTION);
+                // Round 44 in-game probe: the coremod must patch the dedicated-server
+                // NetHandlerPlayServer.processVehicleMove (SRG func_184338_a) so aircraft move
+                // packets never trigger an SPacketMoveVehicle snap after chunk-generation stalls.
+                try {
+                    Class.forName("net.minecraft.network.NetHandlerPlayServer");
+                } catch (Throwable t) {
+                    fail("could not load NetHandlerPlayServer for coremod verification: " + t);
+                    return;
+                }
+                boolean trustedVehicleMove = immersive_aircraft.core.ImmersiveAircraftTransformer
+                        .wasPatched("net.minecraft.network.NetHandlerPlayServer")
+                        && immersive_aircraft.core.VehicleCoreHooks.isVehicleEntity(entity);
+                if (!trustedVehicleMove) {
+                    fail("coremod transformer did not patch NetHandlerPlayServer.processVehicleMove (patched="
+                            + immersive_aircraft.core.ImmersiveAircraftTransformer.patchedClasses() + ")");
+                    return;
+                }
+                LOGGER.info("BIPLANE_SMOKE_ROUND44: PASS netHandlerPatched=true trustedVehicle=true");
                 LOGGER.info("BIPLANE_SMOKE_TEST: PASS ticks={} pos=({},{},{}) data={} recipes={} blocks={} items={} corepatch={} repair={} crashDefaults={}",
                         ticks, entity.posX, entity.posY, entity.posZ, Entities.BIPLANE,
                         CraftingManager.REGISTRY.getKeys().size(),
