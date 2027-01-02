@@ -34,8 +34,13 @@ public final class Config extends JsonConfig {
     @BooleanConfigEntry(true)
     public boolean enableCrashExplosion;
 
+    /** Whether the crash explosion breaks/destroys nearby blocks (default off). */
     @BooleanConfigEntry(false)
     public boolean enableCrashBlockDestruction = false;
+
+    /** Whether the crash explosion spawns falling blocks / structural collapse debris (default off). */
+    @BooleanConfigEntry(false)
+    public boolean enableCrashFallingBlocks = false;
 
     @BooleanConfigEntry(false)
     public boolean enableCrashFire = false;

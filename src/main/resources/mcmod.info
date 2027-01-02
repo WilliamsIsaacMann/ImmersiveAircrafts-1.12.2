@@ -8,7 +8,7 @@
     "url": "https://github.com/WilliamsIsaacMann/ImmersiveAircrafts-1.12.2",
     "updateUrl": "",
     "authorList": ["Conczin (original)", "WilliamsIsaacMann (1.12.2 port)"],
-    "credits": "Port of Immersive Aircraft 1.7.0 (GPL-3.0) by Conczin / Luke100000",
+    "credits": "Port of Immersive Aircraft 1.7.0 (GPL-3.0) by Conczin / Luke100000. Create Big Cannons explosion logic/assets by Cannoneers of Create (MIT code, CC BY-NC-SA 4.0 assets). Structure collapse scheduling adapted from Simple Block Physics by FerrinEmber (MIT). Modern ingredient assets are Mojang's (Minecraft EULA). See LICENSE, LICENSE-thirdparty.txt and LICENSE-CCBYNCSA.md.",
     "logoFile": "icon.png",
     "screenshots": [],
     "dependencies": []

@@ -3,6 +3,7 @@ package immersive_aircraft.cbc;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
 import com.google.common.collect.Sets;
+import immersive_aircraft.config.Config;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -97,7 +98,11 @@ public class EnhancedExplosion extends Explosion {
         Set<BlockPos> set = Sets.newHashSet();
 
         // Block destruction sampling (same ray-cast approach as vanilla,
-        // but the reach is blockRadius).
+        // but the reach is blockRadius). Skipped entirely when terrain damage
+        // is disabled (the crash explosion default): no blocks or fluids are
+        // collected, no crater is made and no collapse checks are queued.
+        // Entity damage and knockback below still run as normal.
+        if (this.damagesTerrain) {
         for (int j = 0; j < 16; ++j) {
             for (int k = 0; k < 16; ++k) {
                 for (int l = 0; l < 16; ++l) {
@@ -220,6 +225,7 @@ public class EnhancedExplosion extends Explosion {
             if (!this.affectedBlockPositions.contains(fp)) {
                 this.affectedBlockPositions.add(fp);
             }
+        }
         }
 
         float f3 = this.entityRadius * 2.0F;
@@ -451,16 +457,19 @@ public class EnhancedExplosion extends Explosion {
                         motionX = Math.max(-ModConfig.fluidVelocityCapXZ, Math.min(ModConfig.fluidVelocityCapXZ, motionX));
                         motionZ = Math.max(-ModConfig.fluidVelocityCapXZ, Math.min(ModConfig.fluidVelocityCapXZ, motionZ));
 
-                        EntityEnhancedFallingBlock entity = new EntityEnhancedFallingBlock(
-                            this.world,
-                            (double) ((float) blockpos.getX() + 0.5F),
-                            (double) blockpos.getY(),
-                            (double) ((float) blockpos.getZ() + 0.5F),
-                            iblockstate);
-                        entity.motionX = motionX;
-                        entity.motionY = motionY;
-                        entity.motionZ = motionZ;
-                        this.world.spawnEntity(entity);
+                        // Falling debris can be disabled independently (default off).
+                        if (Config.getInstance().enableCrashFallingBlocks) {
+                            EntityEnhancedFallingBlock entity = new EntityEnhancedFallingBlock(
+                                this.world,
+                                (double) ((float) blockpos.getX() + 0.5F),
+                                (double) blockpos.getY(),
+                                (double) ((float) blockpos.getZ() + 0.5F),
+                                iblockstate);
+                            entity.motionX = motionX;
+                            entity.motionY = motionY;
+                            entity.motionZ = motionZ;
+                            this.world.spawnEntity(entity);
+                        }
                     } else if (isTNT) {
                         // TNT blocks are collected for simultaneous chain
                         // detonation instead of calling onBlockExploded
@@ -488,12 +497,18 @@ public class EnhancedExplosion extends Explosion {
         // the blocks that may have lost their structural support due to the
         // explosion. The collapse handler processes them over the next few ticks
         // (SBP-style BFS support check + cascade), then stops when settled.
-        Set<BlockPos> affected = new HashSet<>(this.affectedBlockPositions);
-        for (BlockPos pos : this.affectedBlockPositions) {
-            for (int[] dir : ADJACENT) {
-                BlockPos adj = pos.add(dir[0], dir[1], dir[2]);
-                if (!affected.contains(adj)) {
-                    BlockCollapseHandler.queueCollapseCheck(this.world, adj);
+        // Falling blocks/collapse are opt-in (default off): neither the main
+        // config toggle nor the CBC blockCollapse switch may allow them.
+        if (this.damagesTerrain
+                && Config.getInstance().enableCrashFallingBlocks
+                && ModConfig.blockCollapse) {
+            Set<BlockPos> affected = new HashSet<>(this.affectedBlockPositions);
+            for (BlockPos pos : this.affectedBlockPositions) {
+                for (int[] dir : ADJACENT) {
+                    BlockPos adj = pos.add(dir[0], dir[1], dir[2]);
+                    if (!affected.contains(adj)) {
+                        BlockCollapseHandler.queueCollapseCheck(this.world, adj);
+                    }
                 }
             }
         }

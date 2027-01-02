@@ -1,5 +1,6 @@
 package immersive_aircraft.cbc;
 
+import immersive_aircraft.config.Config;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashSet;
@@ -122,6 +123,8 @@ public class BlockCollapseHandler {
     public static void queueCollapseCheck(World world, BlockPos pos) {
         if (world.isRemote) return;
         if (!ModConfig.blockCollapse) return;
+        // Crash-explosion falling blocks are opt-in (default off).
+        if (!Config.getInstance().enableCrashFallingBlocks) return;
         if (queue.size() >= MAX_QUEUE_SIZE) return;
         if (isRecentlySettled(world, pos)) return;
         if (!isStructural(world.getBlockState(pos))) return;
@@ -132,14 +135,14 @@ public class BlockCollapseHandler {
     public void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.START) return;
 
-        if (!ModConfig.blockCollapse) {
+        if (!ModConfig.blockCollapse || !Config.getInstance().enableCrashFallingBlocks) {
             queue.clear();
             return;
         }
 
         int processed = 0;
         while (!queue.isEmpty() && processed < ModConfig.collapseMaxPerTick) {
-            if (!ModConfig.blockCollapse) {
+            if (!ModConfig.blockCollapse || !Config.getInstance().enableCrashFallingBlocks) {
                 queue.clear();
                 return;
             }
@@ -151,7 +154,7 @@ public class BlockCollapseHandler {
     }
 
     private void checkAndCollapse(CollapseTask task) {
-        if (!ModConfig.blockCollapse) return;
+        if (!ModConfig.blockCollapse || !Config.getInstance().enableCrashFallingBlocks) return;
         World world = task.world;
         BlockPos pos = task.pos;
 
@@ -175,7 +178,7 @@ public class BlockCollapseHandler {
         // first-tick logic expects the block to still be present at its
         // position (it removes the block itself). If we clear it now, the
         // entity sees AIR on its first tick and kills itself.
-        if (!ModConfig.blockCollapse) return;
+        if (!ModConfig.blockCollapse || !Config.getInstance().enableCrashFallingBlocks) return;
         EntityEnhancedFallingBlock falling = new EntityEnhancedFallingBlock(world,
             pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, state);
         world.spawnEntity(falling);

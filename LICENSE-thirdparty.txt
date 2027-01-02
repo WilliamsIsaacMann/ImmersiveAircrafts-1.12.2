@@ -1,0 +1,150 @@
+Third-Party Notices — Immersive Aircraft: Biplane (1.12.2 Forge)
+=================================================================
+
+This project is a Minecraft 1.12.2 Forge port of the Biplane from Immersive
+Aircraft 1.7.0. Port author: Itamio (WilliamsIsaacMann on GitHub).
+Project source / GitHub page:
+  https://github.com/WilliamsIsaacMann/ImmersiveAircrafts-1.12.2
+
+The mod's own source code and the Immersive Aircraft-derived parts are
+distributed under the GNU General Public License v3.0 (see LICENSE in this
+package). This mod is distributed free of charge. The third-party components
+listed below are included with their required notices and licenses.
+
+---------------------------------------------------------------------------
+1) Immersive Aircraft — Conczin / Luke100000
+---------------------------------------------------------------------------
+Source:     https://github.com/Luke100000/ImmersiveAircraft
+Modrinth:   https://modrinth.com/mod/immersive-aircraft
+CurseForge: https://www.curseforge.com/minecraft/mc-mods/immersive-aircraft
+License:    GNU General Public License v3.0 (GPL-3.0)
+            Full text: see LICENSE in this package.
+
+Used and adapted:
+- 1.12.2 Forge port of the biplane: flight physics, controls, camera, HUD,
+  inventory/upgrade/weapon systems, network messages, recipes and data,
+  translated and adapted to Minecraft 1.12.2 / Forge (GPL-3.0).
+- Assets copied verbatim from Immersive Aircraft 1.7.0 (GPL-3.0):
+  biplane.bbmodel, entity/item/GUI textures, biplane data JSONs and the
+  original mod sounds (see assets/immersive_aircraft/ and
+  assets/immersive_aircraft/sounds/sources.txt, which retains the two
+  freesound.org source links from upstream:
+  https://freesound.org/people/YellowJacketStudios/sounds/435656/ and
+  https://freesound.org/people/kyles/sounds/637202/).
+
+Modifications for this port: 1.12.2 Forge implementation and additional
+gameplay changes described in the project README (damage appearance,
+iron-ingot repair, extra slots, torch light, crash explosion integration,
+etc.). The complete corresponding source code is available at the GitHub
+page above, as required by GPL-3.0.
+
+---------------------------------------------------------------------------
+2) Create Big Cannons — Cannoneers of Create (rbasamoyai)
+---------------------------------------------------------------------------
+Source:     https://github.com/Cannoneers-of-Create/CreateBigCannons
+Modrinth:   https://modrinth.com/mod/create-big-cannons
+CurseForge: https://www.curseforge.com/minecraft/mc-mods/create-big-cannons
+License:    Dual-licensed by component:
+            a) Source code: MIT License
+            b) Handmade textures, models and sounds:
+               Creative Commons Attribution-NonCommercial-ShareAlike 4.0
+               International (CC BY-NC-SA 4.0)
+
+Used and adapted:
+- Explosion engine, particle system, blast-wave and screen-shake logic in
+  package immersive_aircraft.cbc were referenced and adapted from Create Big
+  Cannons (via the author's own createtnt 1.12.2 implementation), under the
+  MIT License below.
+- The following handmade asset files are included unmodified and remain
+  under CC BY-NC-SA 4.0:
+    assets/immersive_aircraft/textures/particle/explosion_smoke0.png
+    ... explosion_smoke9.png (10 files)
+    assets/immersive_aircraft/sounds/explosion_boom.ogg
+    explosion_boom1.ogg, explosion_boom2.ogg (3 files; upstream names
+    shell_explosion.ogg, shell_explosion1.ogg, shell_explosion2.ogg)
+
+a) MIT License (Create Big Cannons source code):
+
+Copyright (c) 2022- Cannoneers of Create
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+b) CC BY-NC-SA 4.0 (Create Big Cannons handmade textures and sounds):
+   https://creativecommons.org/licenses/by-nc-sa/4.0/
+   Full legal text: see LICENSE-CCBYNCSA.md in this package.
+   - Attribution: Cannoneers of Create (rbasamoyai), "Create Big Cannons".
+   - NonCommercial: this mod is distributed free of charge.
+   - ShareAlike: the listed asset files are unmodified and remain under
+     CC BY-NC-SA 4.0.
+
+---------------------------------------------------------------------------
+3) Simple Block Physics — FerrinEmber
+---------------------------------------------------------------------------
+Modrinth:   https://modrinth.com/mod/simple-block-physics
+Source:     https://github.com/FerrinEmber/SimpleBlockPhysics-1.20.1
+License:    MIT License
+
+Used and adapted: the structure-collapse cascade scheduling concept (checking
+blocks near a blast for support and cascading those checks to neighbors) in
+BlockCollapseHandler. The support check itself is an original anchored
+connectivity flood-fill.
+
+MIT License:
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---------------------------------------------------------------------------
+4) Minecraft — Mojang Synergies AB / Mojang AB
+---------------------------------------------------------------------------
+Backported modern ingredient textures (blocks and items under
+assets/immersive_aircraft/textures/blocks/ and textures/items/) are copies of
+Minecraft 1.21.1 vanilla textures, and backported recipe/model/data shapes
+were derived from Minecraft 1.21.1 data (referenced via misode/mcmeta
+1.21.1-assets and 1.21.1-data). These assets are © Mojang Synergies AB and
+are used under the Minecraft End User License Agreement and Mojang's brand
+and asset usage guidelines:
+  https://www.minecraft.net/eula
+  https://www.minecraft.net/usage-guidelines
+They are not open-source and are not covered by the GPL-3.0 or MIT licenses
+above. This mod is a free fan-made mod and is not approved by or associated
+with Mojang or Microsoft.
+
+---------------------------------------------------------------------------
+5) Build-time libraries (not redistributed)
+---------------------------------------------------------------------------
+This mod is compiled against Minecraft Forge 1.12.2 and MCP stable_39
+mappings, and uses launchwrapper / ASM (provided by the Forge 1.12.2 runtime,
+not shaded into the jar). JUnit 5 is used for tests only. These build-time
+dependencies are not bundled in the distributed mod jar.

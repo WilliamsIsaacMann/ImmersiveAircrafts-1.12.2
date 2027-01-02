@@ -51,9 +51,14 @@ jobs:
             assets/immersive_aircraft/recipes/biplane.json \
             assets/immersive_aircraft/lang/en_us.lang \
             assets/immersive_aircraft/sounds.json \
+            LICENSE \
+            LICENSE-thirdparty.txt \
+            LICENSE-CCBYNCSA.md \
             pack.mcmeta; do
             unzip -l "$JAR" | grep -q " $f\$" || { echo "MISSING: $f"; exit 1; }
           done
+          unzip -p "$JAR" LICENSE-thirdparty.txt | grep -q "CC BY-NC-SA 4.0" || { echo "MISSING CC BY-NC-SA notice in jar"; exit 1; }
+          unzip -p "$JAR" LICENSE-thirdparty.txt | grep -q "WilliamsIsaacMann/ImmersiveAircrafts-1.12.2" || { echo "MISSING GitHub link in jar notice"; exit 1; }
           # Coremod manifest attributes (launchwrapper/ASM coremod for sneak-dismount parity)
           unzip -p "$JAR" META-INF/MANIFEST.MF | grep -q "FMLCorePlugin: immersive_aircraft.core.ImmersiveAircraftPlugin" || { echo "MISSING FMLCorePlugin manifest attribute"; unzip -p "$JAR" META-INF/MANIFEST.MF; exit 1; }
           unzip -p "$JAR" META-INF/MANIFEST.MF | grep -q "FMLCorePluginContainsFMLMod: true" || { echo "MISSING FMLCorePluginContainsFMLMod manifest attribute"; exit 1; }
@@ -121,6 +126,7 @@ jobs:
           grep -q "BIPLANE_SMOKE_TEST: PASS" smoke.log
           grep -q "BIPLANE_SMOKE_REPAIR: PASS" smoke.log
           grep -q "BIPLANE_SMOKE_ROUND42: PASS" smoke.log
+          grep -q "BIPLANE_SMOKE_CRASH_DEFAULTS: PASS" smoke.log
           ! grep -q "BIPLANE_SMOKE_TEST: FAIL" smoke.log
           ! grep -q "Mixin apply failed" smoke.log
           # Coremod must actually load and patch EntityPlayer at runtime (production SRG names)

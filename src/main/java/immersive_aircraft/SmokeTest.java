@@ -2,6 +2,9 @@ package immersive_aircraft;
 
 import com.mojang.authlib.GameProfile;
 import immersive_aircraft.backport.BackportMod;
+import immersive_aircraft.cbc.CbcExplosion;
+import immersive_aircraft.cbc.EntityEnhancedFallingBlock;
+import immersive_aircraft.cbc.ModConfig;
 import immersive_aircraft.config.Config;
 import immersive_aircraft.data.VehicleDataLoader;
 import immersive_aircraft.client.render.entity.renderer.utils.DamageAppearance;
@@ -9,8 +12,11 @@ import immersive_aircraft.entity.misc.DamagePerformance;
 import immersive_aircraft.entity.misc.DamageWobble;
 import immersive_aircraft.entity.misc.VehicleData;
 import immersive_aircraft.entity.BiplaneEntity;
+import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.server.management.PlayerInteractionManager;
 import net.minecraft.util.EnumActionResult;
 import net.minecraft.util.EnumHand;
@@ -44,10 +50,12 @@ public final class SmokeTest {
     private static final int TICKS_TO_OBSERVE = 100;
 
     private static final int REPAIR_PROBE_TICK = 10;
+    private static final int CRASH_PROBE_TICK = 20;
 
     private WeakReference<BiplaneEntity> biplane;
     private int ticks;
     private boolean repairVerified;
+    private boolean crashVerified;
 
     private SmokeTest() {
     }
@@ -81,7 +89,18 @@ public final class SmokeTest {
                 verifyIronIngotRepair(server, entity);
                 repairVerified = true;
             }
+            if (ticks == CRASH_PROBE_TICK) {
+                if (!verifyCrashExplosionDefaults(server)) {
+                    return;
+                }
+                crashVerified = true;
+            }
             if (ticks >= TICKS_TO_OBSERVE) {
+                WorldServer overworld = server.getWorld(0);
+                if (overworld != null && countFallingBlocks(overworld) > 0) {
+                    fail("falling blocks appeared after crash probe despite default off");
+                    return;
+                }
                 VehicleData data = entity.getVehicleData();
                 if (data == null) {
                     fail("biplane has no VehicleData");
@@ -125,13 +144,14 @@ public final class SmokeTest {
                         DamageWobble.MAX_DOWNWARD_SINK_FRACTION,
                         DamagePerformance.airborneLiftFactor(0.0f),
                         DamageAppearance.MAX_WING_HOLES_FRACTION);
-                LOGGER.info("BIPLANE_SMOKE_TEST: PASS ticks={} pos=({},{},{}) data={} recipes={} blocks={} items={} corepatch={} repair={}",
+                LOGGER.info("BIPLANE_SMOKE_TEST: PASS ticks={} pos=({},{},{}) data={} recipes={} blocks={} items={} corepatch={} repair={} crashDefaults={}",
                         ticks, entity.posX, entity.posY, entity.posZ, Entities.BIPLANE,
                         CraftingManager.REGISTRY.getKeys().size(),
                         ForgeRegistries.BLOCKS.getKeys().size(),
                         ForgeRegistries.ITEMS.getKeys().size(),
                         immersive_aircraft.core.ImmersiveAircraftTransformer.patchedClasses(),
-                        repairVerified ? "PASS" : "MISSING");
+                        repairVerified ? "PASS" : "MISSING",
+                        crashVerified ? "PASS" : "MISSING");
                 server.initiateShutdown();
             }
         } catch (Throwable t) {
@@ -245,6 +265,92 @@ public final class SmokeTest {
         vehicle.setHealth(1.0f);
         LOGGER.info("BIPLANE_SMOKE_REPAIR: PASS amount={} damaged={} -> {} count=3->2 fullHealth=PASS",
                 amount, damaged, expected);
+    }
+
+    /**
+     * Real server-side probe of round-43 crash explosion defaults:
+     * enableCrashBlockDestruction=false and enableCrashFallingBlocks=false are
+     * shipped defaults, so a crash explosion leaves blocks intact and spawns no
+     * falling blocks. Turning enableCrashBlockDestruction on restores block
+     * cratering, while falling blocks stay off until enableCrashFallingBlocks
+     * is also enabled.
+     */
+    private boolean verifyCrashExplosionDefaults(MinecraftServer server) {
+        WorldServer world = server.getWorld(0);
+        if (world == null) {
+            fail("overworld is null for crash probe");
+            return false;
+        }
+        if (Config.getInstance().enableCrashBlockDestruction || Config.getInstance().enableCrashFallingBlocks) {
+            fail("crash explosion defaults must be off: blockDestruction="
+                    + Config.getInstance().enableCrashBlockDestruction
+                    + " fallingBlocks=" + Config.getInstance().enableCrashFallingBlocks);
+            return false;
+        }
+        if (ModConfig.scatterFluids) {
+            fail("scatterFluids default must be off");
+            return false;
+        }
+
+        IBlockState stone = Blocks.STONE.getDefaultState();
+        BlockPos marker = new BlockPos(70, 80, 70);
+        world.setBlockState(marker, stone, 3);
+        CbcExplosion.detonateCrash(world, null, 70.5, 80.0, 70.5);
+        if (world.getBlockState(marker).getBlock() != Blocks.STONE) {
+            fail("default crash explosion destroyed a block at " + marker);
+            return false;
+        }
+        if (countFallingBlocks(world) > 0) {
+            fail("default crash explosion spawned falling blocks");
+            return false;
+        }
+
+        BlockPos center = new BlockPos(95, 80, 95);
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    world.setBlockState(center.add(dx, dy, dz), stone, 3);
+                }
+            }
+        }
+        Config.getInstance().enableCrashBlockDestruction = true;
+        try {
+            CbcExplosion.detonateCrash(world, null, 95.5, 80.5, 95.5);
+        } finally {
+            Config.getInstance().enableCrashBlockDestruction = false;
+            Config.getInstance().enableCrashFallingBlocks = false;
+        }
+        int remaining = 0;
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    if (world.getBlockState(center.add(dx, dy, dz)).getBlock() == Blocks.STONE) {
+                        remaining++;
+                    }
+                }
+            }
+        }
+        if (remaining >= 27) {
+            fail("enableCrashBlockDestruction=true did not destroy any blocks in the test cube");
+            return false;
+        }
+        if (countFallingBlocks(world) > 0) {
+            fail("falling blocks spawned while enableCrashFallingBlocks=false");
+            return false;
+        }
+        LOGGER.info("BIPLANE_SMOKE_CRASH_DEFAULTS: PASS blockDamageDefault=false fallingBlocksDefault=false configurableBlockDamage=true removedBlocks={} fallingBlocksStillOff=true",
+                27 - remaining);
+        return true;
+    }
+
+    private static int countFallingBlocks(World world) {
+        int count = 0;
+        for (Object entity : world.loadedEntityList) {
+            if (entity instanceof EntityEnhancedFallingBlock) {
+                count++;
+            }
+        }
+        return count;
     }
 
     private void fail(String reason) {

@@ -191,6 +191,8 @@ public class ModConfig {
     /** Whether structures collapse after an explosion removes their support.
      *  When false, no blocks are queued or collapsed and pending collapses are
      *  dropped immediately — floating islands and overhangs stay intact.
+     *  Crash-explosion falling blocks also require enableCrashFallingBlocks=true
+     *  in config/immersive_aircraft.json (default off there).
      *  Takes effect live when the config file is saved. */
     public static volatile boolean blockCollapse = true;
     public static int collapseMaxPerTick = 80;
@@ -598,7 +600,7 @@ public class ModConfig {
         sb.append("\n# ────────────────────────────────────────────────────────────────\n");
         sb.append("#  ADVANCED — Structure collapse\n");
         sb.append("# ────────────────────────────────────────────────────────────────\n\n");
-        section(sb, "blockCollapse", "Whether structures collapse after an explosion removes their support (false = blocks stay in place - use for floating islands)");
+        section(sb, "blockCollapse", "Whether structures collapse after an explosion removes their support (also requires enableCrashFallingBlocks=true in config/immersive_aircraft.json for crash explosions; false = blocks stay in place - use for floating islands)");
         section(sb, "collapseMaxPerTick", "Max blocks processed per server tick (higher = faster collapse)");
         section(sb, "collapseMaxDepth", "Max cascade generation depth (higher = collapses spread further)");
         section(sb, "collapseSupportScanBudget", "Max blocks visited per connectivity check (bigger = verifies larger structures; exceeded = block stays)");
