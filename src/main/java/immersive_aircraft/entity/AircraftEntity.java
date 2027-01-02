@@ -135,6 +135,10 @@ public abstract class AircraftEntity extends EngineVehicle {
     private float lastWobblePitch;
     private float lastWobbleYaw;
     private float lastWobbleRoll;
+    private int wobbleAirborneTicks;
+    private double wobbleTakeoffGroundY;
+    private boolean wobbleTakeoffArmed;
+    private float wobbleIntensity;
 
     @Override
     protected void updateController() {
@@ -156,23 +160,56 @@ public abstract class AircraftEntity extends EngineVehicle {
      * follow the wobble. Applied as a delta from the previous tick's wave so it oscillates
      * around the commanded attitude instead of accumulating drift; exactly zero on the
      * ground and at full health.
+     *
+     * <p>Takeoff gating: onGround flickers false during a fast runway roll as upward
+     * thrust briefly wins over gravity, which previously snapped full wobble on right at
+     * liftoff while the plane was still skimming the ground. Wobble now arms only after
+     * {@link DamageWobble#TAKEOFF_HOLD_TICKS} consecutive airborne ticks AND
+     * {@link DamageWobble#TAKEOFF_CLEARANCE_BLOCKS} blocks of clearance above the last
+     * ground height, then eases in from zero over {@link DamageWobble#WOBBLE_BLEND_TICKS}
+     * ticks so it never pops violently at takeoff.</p>
      */
     private void applyDamageWobble() {
+        if (onGround) {
+            wobbleTakeoffGroundY = posY;
+            wobbleAirborneTicks = 0;
+            wobbleTakeoffArmed = false;
+            wobbleIntensity = 0.0f;
+            clearDamageWobble();
+            return;
+        }
+
+        wobbleAirborneTicks++;
+        if (!wobbleTakeoffArmed
+                && DamageWobble.takeoffClear(wobbleAirborneTicks, posY - wobbleTakeoffGroundY)) {
+            wobbleTakeoffArmed = true;
+            wobbleIntensity = 0.0f;
+        }
+
         float damage = 1.0f - MathHelper.clamp(getHealth(), 0.0f, 1.0f);
-        if (!onGround && damage > 0.001f) {
+        if (wobbleTakeoffArmed && damage > 0.001f) {
+            wobbleIntensity = DamageWobble.blendStrength(wobbleIntensity, true);
             double t = world.getTotalWorldTime() / 20.0d;
             // Positive pitch is nose down in 1.12.2: DamageWobble adds a damage-scaled
             // downward bias so the pilot has to hold pull-up to fight the sinking nose.
-            float pitch = DamageWobble.pitchDegrees(getHealth(), t);
-            float yaw = DamageWobble.yawDegrees(getHealth(), t);
-            float roll = DamageWobble.rollDegrees(getHealth(), t);
+            float pitch = DamageWobble.pitchDegrees(getHealth(), t) * wobbleIntensity;
+            float yaw = DamageWobble.yawDegrees(getHealth(), t) * wobbleIntensity;
+            float roll = DamageWobble.rollDegrees(getHealth(), t) * wobbleIntensity;
             setXRot(rotationPitch + (pitch - lastWobblePitch));
             setYRot(rotationYaw + (yaw - lastWobbleYaw));
             setZRot(getRoll() + (roll - lastWobbleRoll));
             lastWobblePitch = pitch;
             lastWobbleYaw = yaw;
             lastWobbleRoll = roll;
-        } else if (lastWobblePitch != 0.0f || lastWobbleYaw != 0.0f || lastWobbleRoll != 0.0f) {
+        } else {
+            wobbleIntensity = 0.0f;
+            clearDamageWobble();
+        }
+    }
+
+    /** Removes any residual wobble delta and resets its trackers (ground / healthy / pre-takeoff). */
+    private void clearDamageWobble() {
+        if (lastWobblePitch != 0.0f || lastWobbleYaw != 0.0f || lastWobbleRoll != 0.0f) {
             setXRot(rotationPitch - lastWobblePitch);
             setYRot(rotationYaw - lastWobbleYaw);
             setZRot(getRoll() - lastWobbleRoll);

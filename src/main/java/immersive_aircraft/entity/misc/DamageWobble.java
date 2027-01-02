@@ -25,7 +25,43 @@ public final class DamageWobble {
     /** Extra downward sink acceleration at full damage as a fraction of vanilla gravity. */
     public static final float MAX_DOWNWARD_SINK_FRACTION = 0.90f;
 
+    /** Blocks above the takeoff ground needed before damage wobble may begin. */
+    public static final double TAKEOFF_CLEARANCE_BLOCKS = 2.0d;
+    /** Consecutive airborne ticks required before wobble may begin (guards ground-roll onGround flicker). */
+    public static final int TAKEOFF_HOLD_TICKS = 10;
+    /** Ticks for the wobble to fade in from zero after takeoff (and the per-tick blend step). */
+    public static final int WOBBLE_BLEND_TICKS = 20;
+    public static final float WOBBLE_BLEND_STEP = 1.0f / WOBBLE_BLEND_TICKS;
+
     private DamageWobble() {
+    }
+
+    /**
+     * True only once the aircraft has stayed airborne for {@link #TAKEOFF_HOLD_TICKS}
+     * consecutive ticks and climbed at least {@link #TAKEOFF_CLEARANCE_BLOCKS} above
+     * the last ground height it touched. This keeps runway bumps and the initial
+     * liftoff skim completely wobble-free.
+     */
+    public static boolean takeoffClear(int consecutiveAirborneTicks, double clearanceBlocks) {
+        return consecutiveAirborneTicks >= TAKEOFF_HOLD_TICKS
+                && !Double.isNaN(clearanceBlocks)
+                && clearanceBlocks >= TAKEOFF_CLEARANCE_BLOCKS;
+    }
+
+    /**
+     * Moves the wobble blend strength one tick toward 1 (active) or 0 (inactive),
+     * so wobble eases in after takeoff instead of snapping on at full amplitude.
+     */
+    public static float blendStrength(float current, boolean active) {
+        float target = active ? 1.0f : 0.0f;
+        float c = Float.isNaN(current) ? 0.0f : MathHelper.clamp(current, 0.0f, 1.0f);
+        if (c < target) {
+            return Math.min(target, c + WOBBLE_BLEND_STEP);
+        }
+        if (c > target) {
+            return Math.max(target, c - WOBBLE_BLEND_STEP);
+        }
+        return c;
     }
 
     private static float damage(float currentHealth) {

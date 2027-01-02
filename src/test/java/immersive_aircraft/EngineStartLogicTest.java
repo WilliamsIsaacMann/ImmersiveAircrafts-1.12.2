@@ -133,8 +133,10 @@ public class EngineStartLogicTest {
         assertTrue(aircraft.contains("setXRot(rotationPitch + (pitch - lastWobblePitch))"));
         assertTrue(aircraft.contains("setYRot(rotationYaw + (yaw - lastWobbleYaw))"));
         assertTrue(aircraft.contains("setZRot(getRoll() + (roll - lastWobbleRoll))"));
-        assertTrue(aircraft.contains("if (!onGround && damage > 0.001f)"),
-                "physical wobble only while airborne and damaged");
+        assertTrue(aircraft.contains("DamageWobble.takeoffClear(wobbleAirborneTicks, posY - wobbleTakeoffGroundY)"),
+                "physical wobble only arms after a sustained, clear takeoff");
+        assertTrue(aircraft.contains("wobbleIntensity = DamageWobble.blendStrength(wobbleIntensity, true)"),
+                "physical wobble eases in after takeoff instead of snapping on");
 
         String renderer = source("immersive_aircraft/client/render/entity/renderer/VehicleEntityRenderer.java");
         assertFalse(renderer.contains("damage * 4.5"),
