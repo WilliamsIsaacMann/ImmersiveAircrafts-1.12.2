@@ -102,6 +102,3 @@ Interface is based on Minecraft Forge / MCP. Not affiliated with or approved by 
 2. Put `immersive_aircraft-1.12.2-forge-1.7.0.jar` into your `mods/` folder (client and/or server).
 3. Launch the game. Config files are created under `config/immersive_aircraft.json` and `config/immersive_aircraft_cbc.txt`.
 
-## Building / verification
-
-The mod is built and verified exclusively with GitHub Actions (Gradle 4.10.3 + ForgeGradle 2.3 + JDK 8 + MCP stable_39): JUnit parity/compliance tests plus a headless dedicated Forge 1.12.2 server smoke run. Source and CI logs: [GitHub Actions](https://github.com/WilliamsIsaacMann/ImmersiveAircrafts-1.12.2/actions).
