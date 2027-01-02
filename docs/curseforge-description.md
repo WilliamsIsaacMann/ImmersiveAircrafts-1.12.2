@@ -25,9 +25,45 @@ A 1:1 Minecraft **1.12.2 Forge** port of **the Biplane** from **Immersive Aircra
 
 ## Screenshots
 
+### Flying and exploring
+
 <p><img src="https://media.forgecdn.net/attachments/2589/278/2027-01-02_16-40-02-png.png" alt="Biplane flying over the snowy forest"></p>
 
+*Biplane flying over the snowy spruce forest.*
+
+<p><img src="https://media.forgecdn.net/attachments/2589/277/2027-01-02_15-34-24-png.png" alt="Biplane parked on the snow"></p>
+
+*Biplane parked on the snow.*
+
 <p><img src="https://media.forgecdn.net/attachments/2589/279/2027-01-02_16-40-05-png.png" alt="Vehicle Inventory GUI with furnace, torch slot and upgrades"></p>
+
+*Vehicle Inventory GUI with furnace, torch slot, upgrades and cargo slots.*
+
+<p><img src="https://media.forgecdn.net/attachments/2589/284/2027-01-02_16-40-54-png.png" alt="Biplane on the grass (second view)"></p>
+
+*Biplane on the grass (second view).*
+
+## Damage, crash and explosion
+
+<p><img src="https://media.forgecdn.net/attachments/2589/280/2027-01-02_16-41-31-png.png" alt="Damaged biplane in flight"></p>
+
+*Damaged biplane in flight - soot, scratches, wing holes and fire particles.*
+
+<p><img src="https://media.forgecdn.net/attachments/2589/285/2027-01-02_16-41-32-png.png" alt="Damaged biplane in flight (dusk)"></p>
+
+*Damaged biplane in flight at dusk.*
+
+<p><img src="https://media.forgecdn.net/attachments/2589/286/2027-01-02_16-41-33-png.png" alt="Damaged biplane in flight (wide view)"></p>
+
+*Damaged biplane in flight (wide view).*
+
+<p><img src="https://media.forgecdn.net/attachments/2589/281/2027-01-02_16-41-43-png.png" alt="Crashed biplane on the ground"></p>
+
+*Crashed biplane burning on the ground.*
+
+<p><img src="https://media.forgecdn.net/attachments/2589/282/2027-01-02_16-41-43_2-png.png" alt="Crash explosion"></p>
+
+*Crash explosion (Create Big Cannons style; block damage and falling blocks off by default).*
 
 ## Port additions and tuning
 
