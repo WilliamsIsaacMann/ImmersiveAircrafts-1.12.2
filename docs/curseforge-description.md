@@ -1,5 +1,7 @@
 # Immersive Aircraft: Biplane — 1.12.2 Forge Port
 
+<p><img src="https://media.forgecdn.net/attachments/2588/195/2027-01-02_13-12-35-png.png" alt="Biplane in flight over the snow terrain"></p>
+
 A 1:1 Minecraft **1.12.2 Forge** port of **the Biplane** from **Immersive Aircraft 1.7.0** by Conczin / Luke100000 — only the biplane and everything it needs, with no other aircraft and no world generation.
 
 > This is a fan-made 1.12.2 Forge port, not the original Immersive Aircraft mod. Upstream: [github.com/Luke100000/ImmersiveAircraft](https://github.com/Luke100000/ImmersiveAircraft) · [Modrinth](https://modrinth.com/mod/immersive-aircraft) · [CurseForge](https://www.curseforge.com/minecraft/mc-mods/immersive-aircraft).
@@ -20,6 +22,12 @@ A 1:1 Minecraft **1.12.2 Forge** port of **the Biplane** from **Immersive Aircra
 - **Flight physics, controls, mouse flight, camera, HUD, fuel and engine spool-up, inventory, upgrades, weapon mounts, banners, trails and damage**
 - **40 recipes** with exact 1.21.1 patterns; full crafting guide: [CRAFTING_GUIDE.md](https://github.com/WilliamsIsaacMann/ImmersiveAircrafts-1.12.2/blob/main/CRAFTING_GUIDE.md)
 - **Modern ingredient backports** (no substitutions): `immersive_aircraft:blast_furnace` (full GUI/container/smelting), `copper_ore` / `raw_copper` / `copper_ingot` / `copper_block`, `amethyst_shard` / `amethyst_block` / `budding_amethyst` / `amethyst_cluster`, `ancient_debris` / `netherite_scrap` / `netherite_ingot` / `netherite_block`, `crossbow` (arrow loading and firing), and `spyglass` (FOV zoom + overlay).
+
+## Screenshots
+
+<p><img src="https://media.forgecdn.net/attachments/2588/194/2027-01-02_13-12-17-png.png" alt="Player seated on the biplane on the ground"></p>
+
+<p><img src="https://media.forgecdn.net/attachments/2588/198/2027-01-02_13-13-35-png.png" alt="Biplane flying above the islands"></p>
 
 ## Port additions and tuning
 
