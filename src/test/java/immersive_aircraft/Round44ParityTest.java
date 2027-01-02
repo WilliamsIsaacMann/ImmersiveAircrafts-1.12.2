@@ -22,7 +22,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *       of the SAME row 39 from the mod's own 64x64 {@code textures/gui/icons.png} (upstream
  *       coordinates: container 52,9, full 0,0, half 10,0). Row 39 is the 1.12.2 mount-health
  *       row while riding: Forge hides hunger while riding, so the right half of that row is
- *       free (row 49 would stack a second, unnecessary row of hearts above it).</li>
+ *       free (row 49 would stack a second, unnecessary row of hearts above it).
+ *       Forge binds {@code Gui.ICONS} BEFORE firing {@code Pre(HEALTH)} and does not bind it
+ *       again afterwards; {@code renderArmor} reuses that binding. After drawing with the mod
+ *       atlas, {@code renderVehicleHealth} therefore re-binds {@code Gui.ICONS} so the player's
+ *       own hearts and armor do not sample {@code icons.png} and turn into black pixels.</li>
  *   <li><b>The plane flashed when new chunks generated/loaded.</b> Two causes:
  *       (a) {@code BBModelRenderer.smoothLight} sampled a trilinear cube without checking
  *       {@code World.isBlockLoaded}; 1.12.2 returns the EnumSkyBlock default for unloaded
@@ -72,8 +76,11 @@ class Round44ParityTest {
                 "full aircraft heart sprite is at (0,0) in the mod icons.png (64x64)");
         assertTrue(overlay.contains("blit(ICONS_TEX, x, y, 10, 0, 9, 9, 64, 64)"),
                 "half aircraft heart sprite is at (10,0) in the mod icons.png (64x64)");
-        assertFalse(overlay.contains("Gui.ICONS"),
-                "aircraft health must not use the vanilla red-heart atlas");
+        assertTrue(overlay.contains("blit(ICONS_TEX"),
+                "aircraft health sprites must be drawn from the mod ICONS_TEX atlas");
+        assertFalse(overlay.contains("blit(net.minecraft.client.gui.Gui.ICONS")
+                        || overlay.contains("blit(Gui.ICONS"),
+                "aircraft health must not draw sprites from the vanilla red-heart atlas");
         assertFalse(overlay.contains("HEART_TEX"),
                 "the round-44 vanilla HEART_TEX override must be gone");
 

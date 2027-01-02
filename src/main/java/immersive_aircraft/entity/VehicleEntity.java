@@ -51,10 +51,13 @@ import net.minecraft.util.text.TextComponentTranslation;
 import net.minecraft.util.text.TextFormatting;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.Constants;
+import net.minecraftforge.fml.common.ObfuscationReflectionHelper;
 import net.minecraftforge.fml.common.registry.EntityEntry;
 import net.minecraftforge.fml.common.registry.EntityRegistry;
+import net.minecraftforge.fml.relauncher.ReflectionHelper;
 
 import javax.annotation.Nullable;
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -321,6 +324,11 @@ public abstract class VehicleEntity extends Entity {
     @Override
     protected void removePassenger(Entity passenger) {
         super.removePassenger(passenger);
+        // Vanilla Entity.removePassenger sets the passenger's rideCooldown to 60 ticks (3 s).
+        // Our dismount command drops the player right beside the plane, so an immediate
+        // right-click remount silently failed in Entity.startRiding -> canBeRidden (cooldown > 0).
+        // Clear the vanilla remount cooldown for our vehicles so the pilot can re-sit at once.
+        clearRideCooldown(passenger);
 
         if (passenger instanceof EntityPlayer && ((EntityPlayer) passenger).isUser()) {
             localPilotInput = PilotInput.NONE;
@@ -333,6 +341,26 @@ public abstract class VehicleEntity extends Entity {
         seats.removeTag(passenger.getUniqueID().toString());
         this.dataManager.set(SEAT_ASSIGNMENTS, seats);
         validatePilotInput();
+    }
+
+    /** Clears vanilla's 60-tick rideCooldown set by Entity.removePassenger on dismount. */
+    private static void clearRideCooldown(Entity passenger) {
+        if (passenger == null) {
+            return;
+        }
+        try {
+            Field field;
+            try {
+                // SRG name of Entity.rideCooldown (field_184245_j); Forge remaps it in dev.
+                field = ObfuscationReflectionHelper.findField(Entity.class, "field_184245_j");
+            } catch (Throwable remapFailure) {
+                field = ReflectionHelper.findField(Entity.class, "rideCooldown", "field_184245_j");
+            }
+            field.setAccessible(true);
+            field.setInt(passenger, 0);
+        } catch (Throwable t) {
+            Main.LOGGER.warn("[immersive_aircraft] failed to clear rideCooldown after dismount: {}", t.toString());
+        }
     }
 
     private void reconcilePassengerSeats() {
@@ -1029,11 +1057,11 @@ public abstract class VehicleEntity extends Entity {
             }
             return EnumActionResult.SUCCESS;
         }
-        if (hasIngot) {
-            // Holding repair material on a healthy aircraft must neither waste an ingot
-            // nor accidentally mount the vehicle.
-            return EnumActionResult.PASS;
-        }
+        // Do NOT block mounting while holding iron ingots: at full health (or when repair is
+        // disabled / requires sneak and the player is not sneaking) right-click must fall
+        // through to player.startRiding instead of returning PASS. Round 41's ingot guard made
+        // it impossible to right-click back into the plane after exiting while holding the
+        // repair material (common right after repairing a damaged plane).
         if (!isValidDimension()) {
             sendMessage(player, new TextComponentTranslation("immersive_aircraft.invalid_dimension"));
             return EnumActionResult.FAIL;

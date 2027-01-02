@@ -271,17 +271,53 @@ public final class SmokeTest {
             return;
         }
 
-        // At full health an iron ingot must neither be consumed nor mount the plane.
+        // At full health a held iron ingot is not consumed and right-click MUST mount the
+        // plane (round 48: the old ingot guard returned PASS and made re-sitting impossible
+        // while holding the repair material).
         vehicle.setHealth(1.0f);
         ItemStack full = new ItemStack(net.minecraft.init.Items.IRON_INGOT, 3);
         pilot.setHeldItem(EnumHand.MAIN_HAND, full);
         EnumActionResult atFull = vehicle.interact(pilot, EnumHand.MAIN_HAND);
-        if (atFull != EnumActionResult.PASS || full.getCount() != 3) {
-            fail("full-health iron-ingot probe failed: result=" + atFull + " count=" + full.getCount());
+        if (atFull != EnumActionResult.SUCCESS || full.getCount() != 3
+                || pilot.getRidingEntity() != vehicle || vehicle.getControllingPassenger() != pilot
+                || vehicle.getSeatIndex(pilot) != 0) {
+            fail("full-health iron-ingot mount probe failed: result=" + atFull
+                    + " count=" + full.getCount() + " riding=" + (pilot.getRidingEntity() == vehicle)
+                    + " controlling=" + (vehicle.getControllingPassenger() == pilot)
+                    + " seat=" + vehicle.getSeatIndex(pilot));
+            return;
+        }
+
+        // Exit the plane the same way CommandMessage does, then verify bare-hand right-click
+        // re-sits the pilot into seat 0. This is the exact "after I exited I cannot right-click
+        // to sit again" flow (server side, real EntityPlayerMP + real VehicleEntity).
+        pilot.dismountRidingEntity();
+        // No network connection in this headless probe: EntityPlayerMP.setPositionAndUpdate
+        // calls connection.setPlayerLocation without a null guard, so move the entity directly.
+        pilot.setPosition(vehicle.posX + 2.0, vehicle.posY, vehicle.posZ);
+        if (pilot.getRidingEntity() != null || !vehicle.getPassengers().isEmpty()) {
+            fail("dismount probe failed: riding=" + pilot.getRidingEntity()
+                    + " passengers=" + vehicle.getPassengers().size());
+            return;
+        }
+        pilot.setSneaking(false);
+        pilot.setHeldItem(EnumHand.MAIN_HAND, ItemStack.EMPTY);
+        boolean remountInteract = vehicle.processInitialInteract(pilot, EnumHand.MAIN_HAND);
+        if (!remountInteract || pilot.getRidingEntity() != vehicle
+                || vehicle.getControllingPassenger() != pilot || vehicle.getSeatIndex(pilot) != 0) {
+            fail("bare-hand remount after dismount failed: interacted=" + remountInteract
+                    + " riding=" + (pilot.getRidingEntity() == vehicle)
+                    + " controlling=" + (vehicle.getControllingPassenger() == pilot)
+                    + " seat=" + vehicle.getSeatIndex(pilot));
+            return;
+        }
+        pilot.dismountRidingEntity();
+        if (pilot.getRidingEntity() != null || !vehicle.getPassengers().isEmpty()) {
+            fail("second dismount probe failed");
             return;
         }
         vehicle.setHealth(1.0f);
-        LOGGER.info("BIPLANE_SMOKE_REPAIR: PASS amount={} damaged={} -> {} count=3->2 fullHealth=PASS",
+        LOGGER.info("BIPLANE_SMOKE_REPAIR: PASS amount={} damaged={} -> {} count=3->2 fullHealth=PASS remount=INGOT_AND_EMPTY seat=0",
                 amount, damaged, expected);
     }
 
