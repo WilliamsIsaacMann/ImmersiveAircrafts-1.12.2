@@ -33,6 +33,7 @@ import net.minecraft.util.EnumParticleTypes;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.text.ITextComponent;
 import net.minecraft.util.text.TextComponentString;
+import net.minecraft.util.text.TextComponentTranslation;
 import net.minecraft.world.IInteractionObject;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.Constants;
@@ -452,7 +453,10 @@ public abstract class InventoryVehicleEntity extends DyeableVehicleEntity implem
 
     @Override
     public ITextComponent getDisplayName() {
-        return hasCustomName() ? new TextComponentString(getCustomNameTag()) : new TextComponentString(getName());
+        // getDisplayName() is drawn as the vehicle inventory GUI title; translate the container
+        // key ("Vehicle Inventory") instead of showing the raw "container.immersive_aircraft.vehicle".
+        return hasCustomName() ? new TextComponentString(getCustomNameTag())
+                : new TextComponentTranslation(getName());
     }
 
     @Override

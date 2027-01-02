@@ -177,7 +177,7 @@ class CoremodTransformerTest {
         boolean sawFullFrame = false;
         for (AbstractInsnNode node = mn.instructions.getFirst(); node != null; node = node.getNext()) {
             if (node instanceof FrameNode && ((FrameNode) node).type == Opcodes.F_FULL
-                    && ((FrameNode) node).numLocal == 3) {
+                    && ((FrameNode) node).local != null && ((FrameNode) node).local.size() == 3) {
                 sawFullFrame = true;
             }
         }
