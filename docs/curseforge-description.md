@@ -1,6 +1,6 @@
 # Immersive Aircraft: Biplane — 1.12.2 Forge Port
 
-<p><img src="https://media.forgecdn.net/attachments/2588/195/2027-01-02_13-12-35-png.png" alt="Biplane in flight over the snow terrain"></p>
+<p><img src="https://media.forgecdn.net/attachments/2588/195/2027-01-02_13-12-35-png.png" alt="Biplane in flight over the terrain"></p>
 
 A 1:1 Minecraft **1.12.2 Forge** port of **the Biplane** from **Immersive Aircraft 1.7.0** by Conczin / Luke100000 — only the biplane and everything it needs, with no other aircraft and no world generation.
 
