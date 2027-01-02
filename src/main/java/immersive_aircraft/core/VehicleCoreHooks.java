@@ -17,7 +17,25 @@ import net.minecraft.network.play.client.CPacketVehicleMove;
 public final class VehicleCoreHooks {
     private static final String VEHICLE_ENTITY = "immersive_aircraft.entity.VehicleEntity";
 
+    /**
+     * Client-local flag: after dismounting one of our vehicles, hide the local player's
+     * sneak state until the physical sneak key is released. Holding Shift while flying is
+     * the throttle-down / descend key, NOT a request to crouch; without this, exiting while
+     * Shift is still held immediately sends START_SNEAKING and the next right-click on the
+     * plane is treated as sneak-right-click and opens the Vehicle Inventory instead of
+     * re-sitting. Cleared by ClientMain once movementInput.sneak becomes false.
+     */
+    private static volatile boolean suppressSneakAfterVehicleDismount;
+
     private VehicleCoreHooks() {
+    }
+
+    public static void setSuppressSneakAfterVehicleDismount(boolean suppress) {
+        suppressSneakAfterVehicleDismount = suppress;
+    }
+
+    public static boolean isSneakSuppressedAfterVehicleDismount() {
+        return suppressSneakAfterVehicleDismount;
     }
 
     /** True when {@code entity} is an instance of (a subclass of) {@code immersive_aircraft.entity.VehicleEntity}. */
@@ -58,6 +76,9 @@ public final class VehicleCoreHooks {
      * Takes Object so this class never references the client-only EntityPlayerSP type.
      */
     public static boolean hidesSneakWhileRiding(Object player) {
+        if (suppressSneakAfterVehicleDismount) {
+            return true;
+        }
         if (!(player instanceof Entity)) {
             return false;
         }

@@ -12,6 +12,7 @@ import immersive_aircraft.entity.misc.DamagePerformance;
 import immersive_aircraft.entity.misc.DamageWobble;
 import immersive_aircraft.entity.misc.VehicleData;
 import immersive_aircraft.entity.BiplaneEntity;
+import immersive_aircraft.network.c2s.CommandMessage;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
@@ -21,6 +22,7 @@ import net.minecraft.server.management.PlayerInteractionManager;
 import net.minecraft.util.EnumActionResult;
 import net.minecraft.util.EnumHand;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.text.ITextComponent;
 import net.minecraft.world.WorldServer;
 import net.minecraft.item.crafting.CraftingManager;
@@ -296,19 +298,20 @@ public final class SmokeTest {
             return;
         }
 
-        // Exit the plane the same way CommandMessage does, then verify bare-hand right-click
-        // re-sits the pilot into seat 0. This is the exact "after I exited I cannot right-click
-        // to sit again" flow (server side, real EntityPlayerMP + real VehicleEntity).
-        pilot.dismountRidingEntity();
-        // No network connection in this headless probe: EntityPlayerMP.setPositionAndUpdate
-        // calls connection.setPlayerLocation without a null guard, so move the entity directly.
-        pilot.setPosition(vehicle.posX + 2.0, vehicle.posY, vehicle.posZ);
-        if (pilot.getRidingEntity() != null || !vehicle.getPassengers().isEmpty()) {
+        // Exit through the REAL CommandMessage DISMOUNT path while the pilot is flagged
+        // sneaking (simulates holding Shift/throttle-down when pressing R). The server command
+        // must clear the sneak flag; otherwise the following bare-hand right-click would be
+        // treated as sneak-right-click and open the Vehicle Inventory instead of re-sitting.
+        pilot.setSneaking(true);
+        new CommandMessage(CommandMessage.Key.DISMOUNT, Vec3d.ZERO).receiveServer(pilot);
+        if (pilot.getRidingEntity() != null || !vehicle.getPassengers().isEmpty() || pilot.isSneaking()) {
             fail("dismount probe failed: riding=" + pilot.getRidingEntity()
-                    + " passengers=" + vehicle.getPassengers().size());
+                    + " passengers=" + vehicle.getPassengers().size()
+                    + " sneaking=" + pilot.isSneaking());
             return;
         }
-        pilot.setSneaking(false);
+        // Do NOT call pilot.setSneaking(false) here: the dismount command itself must have
+        // cleared it, so a real bare-hand right-click mounts instead of opening the GUI.
         pilot.setHeldItem(EnumHand.MAIN_HAND, ItemStack.EMPTY);
         boolean remountInteract = vehicle.processInitialInteract(pilot, EnumHand.MAIN_HAND);
         if (!remountInteract || pilot.getRidingEntity() != vehicle
@@ -316,7 +319,8 @@ public final class SmokeTest {
             fail("bare-hand remount after dismount failed: interacted=" + remountInteract
                     + " riding=" + (pilot.getRidingEntity() == vehicle)
                     + " controlling=" + (vehicle.getControllingPassenger() == pilot)
-                    + " seat=" + vehicle.getSeatIndex(pilot));
+                    + " seat=" + vehicle.getSeatIndex(pilot)
+                    + " sneaking=" + pilot.isSneaking());
             return;
         }
         pilot.dismountRidingEntity();
@@ -325,7 +329,7 @@ public final class SmokeTest {
             return;
         }
         vehicle.setHealth(1.0f);
-        LOGGER.info("BIPLANE_SMOKE_REPAIR: PASS amount={} damaged={} -> {} count=3->2 fullHealth=PASS remount=INGOT_AND_EMPTY seat=0",
+        LOGGER.info("BIPLANE_SMOKE_REPAIR: PASS amount={} damaged={} -> {} count=3->2 fullHealth=PASS remount=INGOT_AND_EMPTY seat=0 sneakCleared=true",
                 amount, damaged, expected);
     }
 

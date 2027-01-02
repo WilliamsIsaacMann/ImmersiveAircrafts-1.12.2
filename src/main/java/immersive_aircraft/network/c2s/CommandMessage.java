@@ -52,6 +52,9 @@ public class CommandMessage implements Message {
                     player.setPositionAndUpdate(dismountLocation.x, dismountLocation.y, dismountLocation.z);
                 }
                 player.setJumping(false);
+                // Defensive: never leave the dismounted pilot server-side sneaking. A sneaking
+                // right-click on the plane opens Vehicle Inventory instead of re-sitting.
+                player.setSneaking(false);
                 if (wasPilot) {
                     vehicle.chill();
                     vehicle.motionX = fx;

@@ -14,6 +14,7 @@ import immersive_aircraft.client.render.entity.renderer.bullet.TinyTNTRenderer;
 import immersive_aircraft.config.Config;
 import immersive_aircraft.cbc.CbcExplosionClient;
 import immersive_aircraft.cobalt.network.NetworkHandler;
+import immersive_aircraft.core.VehicleCoreHooks;
 import immersive_aircraft.entity.BiplaneEntity;
 import immersive_aircraft.entity.InventoryVehicleEntity;
 import immersive_aircraft.entity.VehicleEntity;
@@ -231,7 +232,16 @@ public class ClientMain extends ServerMain {
             if (vehicle == lastMountedVehicle) {
                 return;
             }
+            boolean wasVehicle = lastMountedVehicle instanceof VehicleEntity;
             lastMountedVehicle = vehicle;
+            if (wasVehicle && !(vehicle instanceof VehicleEntity)) {
+                // Exiting while Shift is still held (throttle-down key) must NOT instantly
+                // become sneak: sneak-right-click opens the Vehicle Inventory, which made
+                // "right-click to sit back in" show the inventory instead. Hide sneak until
+                // the physical sneak key is released (cleared below on movementInput.sneak=false).
+                boolean held = player != null && player.movementInput != null && player.movementInput.sneak;
+                VehicleCoreHooks.setSuppressSneakAfterVehicleDismount(held);
+            }
             if (player == null || !(vehicle instanceof VehicleEntity)) {
                 return;
             }
@@ -262,6 +272,10 @@ public class ClientMain extends ServerMain {
 
             EntityPlayerSP player = client.player;
             handleMountChange(client, player);
+            if (player == null || player.movementInput == null || !player.movementInput.sneak) {
+                // Sneak key released (or left the world): allow normal sneaking again.
+                VehicleCoreHooks.setSuppressSneakAfterVehicleDismount(false);
+            }
             boolean inVehicle = player != null && player.getLowestRidingEntity() instanceof VehicleEntity;
             if (client.currentScreen != null || !inVehicle) {
                 KeyBindings.consumeClick(KeyBindings.boost);
